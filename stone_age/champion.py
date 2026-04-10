@@ -258,12 +258,21 @@ class Champion(Strategy):
                 if tile:
                     vp = _building_vp(tile, res)
                     if vp is not None:
-                        return 14.0 + vp * 0.3, 1
+                        # VP per action: buildings with 15+ VP are great
+                        score = 12.0 + vp * 0.4
+                        # Builder multiplier synergy
+                        builder_cnt = _my_multiplier_counts(state, pi).get(MultiplierType.BUILDER, 0)
+                        if builder_cnt > 0:
+                            score += builder_cnt * 1.0
+                        return score, 1
                     # How close?
                     if tile.building_type == BuildingType.FIXED:
                         missing = sum(max(0, n - res.get(r, 0)) for r, n in tile.cost.items())
                         if missing <= 2:
                             return 6.0, 1
+                    elif tile.building_type in (BuildingType.FLEXIBLE, BuildingType.ANY):
+                        if total_res >= 2:
+                            return 5.0, 1
                     return 1.0, 1
             return 0.0, 1
 
