@@ -111,6 +111,24 @@ class PlayerState:
 
 
 @dataclass
+class RoundSnapshot:
+    """Per-player state captured at end of each round."""
+    round_num: int
+    player_idx: int
+    score: int
+    food: int
+    wood: int
+    brick: int
+    stone: int
+    gold: int
+    food_track: int
+    tool_value: int
+    people: int
+    buildings_built: int
+    civ_cards: int
+
+
+@dataclass
 class GameResult:
     num_players: int
     num_rounds: int
@@ -119,6 +137,8 @@ class GameResult:
     winner: int  # player index
     score_breakdown: List[Dict[str, int]]  # per-player breakdown
     log: List[str]
+    # round_history[round_idx] = list of RoundSnapshot per player
+    round_history: List[List[dict]] = field(default_factory=list)
 
     def summary(self) -> str:
         lines = [f"Game finished in {self.num_rounds} rounds."]
@@ -179,6 +199,7 @@ class StoneAgeEngine:
 
         # Logging
         self.log: List[str] = []
+        self.round_history: List[List[dict]] = []  # round snapshots
         self.num_civ_card_slots: int = 4  # 4 for 3-4 players, some rules say 3 for 2p
 
     # ── Setup ─────────────────────────────────────────────────────────────
@@ -237,6 +258,7 @@ class StoneAgeEngine:
         self._placement_phase()
         self._resolution_phase()
         self._feeding_phase()
+        self._capture_round_snapshot()
         self._cleanup_phase()
         self._check_game_end()
 
@@ -718,6 +740,27 @@ class StoneAgeEngine:
 
     # ── Phase 4: Cleanup & End Check ──────────────────────────────────────
 
+    def _capture_round_snapshot(self) -> None:
+        """Capture per-player state at end of round (after feeding)."""
+        snapshots = []
+        for p in self.players:
+            snapshots.append({
+                "round": self.round_number,
+                "player": p.idx,
+                "score": p.score,
+                "food": p.food,
+                "wood": p.resources.get(Resource.WOOD, 0),
+                "brick": p.resources.get(Resource.BRICK, 0),
+                "stone": p.resources.get(Resource.STONE, 0),
+                "gold": p.resources.get(Resource.GOLD, 0),
+                "food_track": p.food_track,
+                "tool_value": p.total_tool_value,
+                "people": p.people,
+                "buildings": p.buildings_built,
+                "civ_cards": len(p.civ_cards),
+            })
+        self.round_history.append(snapshots)
+
     def _cleanup_phase(self) -> None:
         # Reset tool usage
         for p in self.players:
@@ -783,6 +826,7 @@ class StoneAgeEngine:
             winner=winner,
             score_breakdown=breakdowns,
             log=self.log,
+            round_history=self.round_history,
         )
 
     def _final_score_player(self, pi: int) -> Dict[str, int]:
