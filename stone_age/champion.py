@@ -282,6 +282,7 @@ class Champion(Strategy):
         return used
 
     def choose_building_payment(self, state, pi, tile):
+        """Pay for buildings with most expensive resources to maximize VP."""
         res = _player_resources(state, pi)
         if tile.building_type == BuildingType.FIXED:
             return tile.cost if all(res.get(r, 0) >= n for r, n in tile.cost.items()) else None
@@ -289,11 +290,33 @@ class Champion(Strategy):
             return _make_flex_payment(res, tile.count, tile.min_types, maximize_vp=True)
         elif tile.building_type == BuildingType.ANY:
             total = sum(res.values())
-            return _pay_most_expensive(res, min(7, total)) if total > 0 else None
+            if total <= 0:
+                return None
+            # Use most expensive, but keep at least 1-2 cheap for card payments
+            count = min(7, total)
+            # If we have enough cheap reserves, go all-in expensive
+            cheap = res.get(Resource.WOOD, 0) + res.get(Resource.BRICK, 0)
+            if cheap >= 2 or count >= total:
+                return _pay_most_expensive(res, count)
+            # Otherwise, save 1 cheap resource for card payment
+            return _pay_most_expensive(res, max(1, count - 1))
         return None
 
     def choose_card_payment(self, state, pi, cost):
-        return _pay_cheapest(_player_resources(state, pi), cost)
+        """Pay for cards with cheapest resources, preserving gold/stone for buildings."""
+        res = _player_resources(state, pi)
+        # Wood first, then brick, then stone, gold (preserve expensive for buildings)
+        payment = {}
+        remaining = cost
+        for r in [Resource.WOOD, Resource.BRICK, Resource.STONE, Resource.GOLD]:
+            if remaining <= 0:
+                break
+            avail = res.get(r, 0)
+            take = min(avail, remaining)
+            if take > 0:
+                payment[r] = take
+                remaining -= take
+        return payment if remaining == 0 else _pay_cheapest(res, cost)
 
     def choose_resources(self, state, pi, count):
         res = _player_resources(state, pi)
@@ -304,4 +327,17 @@ class Champion(Strategy):
         return result
 
     def choose_feed_resources(self, state, pi, food_needed):
+        """Sacrifice cheapest resources for food (preserve expensive for buildings)."""
         return _pay_cheapest(_player_resources(state, pi), food_needed) or {}
+
+    def choose_resources(self, state, pi, count):
+        """When getting free resources, diversify but prefer expensive."""
+        res = _player_resources(state, pi)
+        result = {}
+        for _ in range(count):
+            # Pick resource we have least of, weighted toward expensive
+            best_r = min(GATHERING_RESOURCES,
+                         key=lambda r: (res.get(r, 0) + result.get(r, 0)) * 0.8
+                                        - RESOURCE_VALUES[r] * 0.1)
+            result[best_r] = result.get(best_r, 0) + 1
+        return result
