@@ -305,7 +305,7 @@ class Champion(Strategy):
             # ── Case 2: Can't afford → consider PURE BLOCKING ──
             # Place a worker just to deny opponent, even without buying
             # Only worth it if denial value exceeds worker opportunity cost (~5 VP)
-            if card and num_players <= 3:  # blocking less effective in 4P
+            if card:  # blocking works in all player counts
                 denial = _smart_denial(state, pi, card)
                 # Worker opportunity cost: ~5 VP (what a worker could do elsewhere)
                 if denial >= 10:  # opponent gains 10+ VP → block is worth 1 worker
