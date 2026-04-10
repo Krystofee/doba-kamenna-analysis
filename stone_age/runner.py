@@ -10,6 +10,11 @@ from typing import Dict, List, Optional, Tuple, Type
 
 from stone_age.engine import GameResult, StoneAgeEngine
 from stone_age.strategy import GreedyStrategy, RandomStrategy, Strategy
+from stone_age.strategies import (
+    CardCollector, BuilderRush, EngineBuilder,
+    MultiplierSpecialist, FoodEngine, Opportunist,
+    PeopleFirst, ToolsFirst, BalancedEarly,
+)
 
 
 @dataclass
@@ -49,14 +54,25 @@ def _run_single_game(args: Tuple) -> GameResult:
     """Run a single game (pickleable for multiprocessing)."""
     num_players, strategy_configs, seed, verbose = args
 
+    _STRATEGY_MAP = {
+        "RandomStrategy": RandomStrategy,
+        "GreedyStrategy": GreedyStrategy,
+        "CardCollector": CardCollector,
+        "BuilderRush": BuilderRush,
+        "EngineBuilder": EngineBuilder,
+        "MultiplierSpecialist": MultiplierSpecialist,
+        "FoodEngine": FoodEngine,
+        "Opportunist": Opportunist,
+        "PeopleFirst": PeopleFirst,
+        "ToolsFirst": ToolsFirst,
+        "BalancedEarly": BalancedEarly,
+    }
     strategies: List[Strategy] = []
     for cls_name, name, s_seed in strategy_configs:
-        if cls_name == "RandomStrategy":
-            strategies.append(RandomStrategy(name, seed=s_seed))
-        elif cls_name == "GreedyStrategy":
-            strategies.append(GreedyStrategy(name, seed=s_seed))
-        else:
+        cls = _STRATEGY_MAP.get(cls_name)
+        if cls is None:
             raise ValueError(f"Unknown strategy: {cls_name}")
+        strategies.append(cls(name, seed=s_seed))
 
     engine = StoneAgeEngine(
         num_players=num_players,
