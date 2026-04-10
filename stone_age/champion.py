@@ -237,6 +237,13 @@ class Champion(Strategy):
             farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
             if farmer_cnt > 0 and food_track < 8:
                 base += farmer_cnt * 1.5
+            # Deny field to opponent stacking Farmer cards
+            for opp in range(num_players):
+                if opp != pi:
+                    p = _profile_opponent(state, opp)
+                    if p["dom_mult"] == MultiplierType.FARMER and p["dom_count"] >= 2:
+                        base += p["dom_count"] * 0.8
+                        break
             return base, 1
 
         # ── Tool maker ──
@@ -253,6 +260,13 @@ class Champion(Strategy):
             tm_cnt = my_mults.get(MultiplierType.TOOL_MAKER, 0)
             if tm_cnt > 0 and tools_total < 10:
                 base += tm_cnt * 1.5
+            # Deny tools to opponent stacking ToolMaker cards
+            for opp in range(num_players):
+                if opp != pi:
+                    p = _profile_opponent(state, opp)
+                    if p["dom_mult"] == MultiplierType.TOOL_MAKER and p["dom_count"] >= 2:
+                        base += p["dom_count"] * 0.8
+                        break
             return base, 1
 
         # ── Hut ──
