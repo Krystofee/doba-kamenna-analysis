@@ -15,6 +15,10 @@ from stone_age.strategies import (
     MultiplierSpecialist, FoodEngine, Opportunist,
     PeopleFirst, ToolsFirst, BalancedEarly,
 )
+from stone_age.strategies_v2 import (
+    Hybrid, Tempo, ScoreMaximizer, AdaptivePhased, GoldRush,
+)
+from stone_age.strategies_v3 import WoodEngine
 
 
 @dataclass
@@ -66,6 +70,12 @@ def _run_single_game(args: Tuple) -> GameResult:
         "PeopleFirst": PeopleFirst,
         "ToolsFirst": ToolsFirst,
         "BalancedEarly": BalancedEarly,
+        "Hybrid": Hybrid,
+        "Tempo": Tempo,
+        "ScoreMaximizer": ScoreMaximizer,
+        "AdaptivePhased": AdaptivePhased,
+        "GoldRush": GoldRush,
+        "WoodEngine": WoodEngine,
     }
     strategies: List[Strategy] = []
     for cls_name, name, s_seed in strategy_configs:

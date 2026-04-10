@@ -14,19 +14,21 @@ from typing import Dict, List, Tuple
 
 from stone_age.runner import GameRunner
 
-# All 10 strategies
+# Competitive strategies (excluding clearly weak: Random, BuilderRush, PeopleFirst, GoldRush)
 ALL_STRATEGIES = [
-    "RandomStrategy",
     "GreedyStrategy",
     "CardCollector",
-    "BuilderRush",
-    "EngineBuilder",
     "MultiplierSpecialist",
     "FoodEngine",
     "Opportunist",
-    "PeopleFirst",
     "ToolsFirst",
-    "BalancedEarly",
+    # v2 complex strategies
+    "Hybrid",
+    "Tempo",
+    "ScoreMaximizer",
+    "AdaptivePhased",
+    # v3
+    "WoodEngine",
 ]
 
 GAMES_PER_MATCHUP = 200

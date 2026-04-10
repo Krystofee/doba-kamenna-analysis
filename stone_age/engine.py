@@ -297,58 +297,90 @@ class StoneAgeEngine:
     ) -> List[Tuple[Location, int, int]]:
         """
         Return available placements as (location, min_workers, max_workers).
+
+        Implements player-count scaling rules:
+          - 2-3 players: only 2 of {Field, Hut, Tool Maker} may be occupied per round
+          - Resource areas per-player limits: 2p=1 player, 3p=2 players, 4p=no limit
         """
         already_placed = self.placements[player_idx]
         result: List[Tuple[Location, int, int]] = []
 
-        # Hunting grounds: always available, 1..workers_left
+        # ── Hunting grounds: always available, 1..workers_left ──
         if Location.HUNTING not in already_placed:
             result.append((Location.HUNTING, 1, workers_left))
 
-        # Resource areas (forest, clay, quarry, river): capacity 7 total
+        # ── Resource areas (forest, clay, quarry, river) ──
+        # Player-count restriction: how many DIFFERENT players may occupy each area
+        #   2 players: only 1 player per area (exclusive!)
+        #   3 players: max 2 players per area
+        #   4 players: unlimited (up to 7 workers total)
+        max_players_per_area = {2: 1, 3: 2}.get(self.num_players, self.num_players)
+
         for loc in [Location.FOREST, Location.CLAY_PIT, Location.QUARRY, Location.RIVER]:
             if loc in already_placed:
                 continue
-            total_there = sum(
+            # Count distinct players already at this area
+            players_there = sum(
+                1 for pi in range(self.num_players)
+                if self.placements[pi].get(loc, 0) > 0
+            )
+            if players_there >= max_players_per_area:
+                continue  # area blocked for this player
+            # Worker capacity check (7 total across all players)
+            total_workers = sum(
                 self.placements[pi].get(loc, 0) for pi in range(self.num_players)
             )
-            remaining_capacity = RESOURCE_AREA_CAPACITY - total_there
+            remaining_capacity = RESOURCE_AREA_CAPACITY - total_workers
             if remaining_capacity > 0:
                 max_w = min(workers_left, remaining_capacity)
                 result.append((loc, 1, max_w))
 
-        # Tool maker: 1 worker, exclusive (only 1 player total)
-        if Location.TOOL_MAKER not in already_placed:
-            total = sum(1 for pi in range(self.num_players) if Location.TOOL_MAKER in self.placements[pi])
-            if total == 0:
-                result.append((Location.TOOL_MAKER, 1, 1))
+        # ── Infrastructure: Field, Hut, Tool Maker ──
+        # 2-3 player rule: only 2 of these 3 may be occupied per round.
+        # 4 players: all 3 available (each still exclusive to 1 player).
+        infra_locations = [Location.TOOL_MAKER, Location.FIELD, Location.HUT]
+        occupied_infra = sum(
+            1 for loc in infra_locations
+            if any(loc in self.placements[pi] for pi in range(self.num_players))
+        )
+        infra_limit = 2 if self.num_players <= 3 else 3
 
-        # Field: 1 worker, exclusive
-        if Location.FIELD not in already_placed:
-            total = sum(1 for pi in range(self.num_players) if Location.FIELD in self.placements[pi])
-            if total == 0:
-                result.append((Location.FIELD, 1, 1))
+        for loc in infra_locations:
+            if loc in already_placed:
+                continue
+            # Exclusive: only 1 player per location
+            taken_by_other = any(
+                loc in self.placements[pi]
+                for pi in range(self.num_players) if pi != player_idx
+            )
+            if taken_by_other:
+                continue
+            # 2-of-3 rule: if this location is NOT yet occupied,
+            # check if adding it would exceed the limit
+            loc_is_occupied = any(
+                loc in self.placements[pi] for pi in range(self.num_players)
+            )
+            if not loc_is_occupied and occupied_infra >= infra_limit:
+                continue  # blocked: already 2 of 3 occupied
+            # Location-specific worker requirements
+            if loc == Location.HUT:
+                if workers_left >= 2:
+                    result.append((loc, 2, 2))
+            else:
+                result.append((loc, 1, 1))
 
-        # Hut: 2 workers (same player), exclusive
-        if Location.HUT not in already_placed and workers_left >= 2:
-            total = sum(1 for pi in range(self.num_players) if Location.HUT in self.placements[pi])
-            if total == 0:
-                result.append((Location.HUT, 2, 2))
-
-        # Civilization cards: 1 worker each, per slot
+        # ── Civilization cards: 1 worker each, per slot ──
         active_slots = CIV_CARD_LOCATIONS[:self.num_civ_card_slots]
         for loc in active_slots:
             if loc in already_placed:
                 continue
-            # Check if anyone else placed there
             occupied = any(loc in self.placements[pi] for pi in range(self.num_players))
-            # Check if there's actually a card in this slot
             slot_idx = active_slots.index(loc)
             has_card = slot_idx < len(self.civ_display) and self.civ_display[slot_idx] is not None
             if not occupied and has_card:
                 result.append((loc, 1, 1))
 
-        # Building stacks: 1 worker each, per stack
+        # ── Building stacks: 1 worker each, per stack ──
         for i, loc in enumerate(BUILDING_LOCATIONS[:len(self.building_stacks)]):
             if loc in already_placed:
                 continue
