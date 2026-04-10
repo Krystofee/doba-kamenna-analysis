@@ -285,7 +285,9 @@ class Champion(Strategy):
                     building_need += tile.cost.get(resource, 0) * 1.0
             building_need = min(building_need, 3.0)
 
-            score = 8.0 + expected * 1.2 + diversity + value_bonus + building_need
+            # Slightly lower resource base in 4P to favor card acquisition
+            res_base = 9.0 - num_players * 0.3  # 2P=8.4, 3P=8.1, 4P=7.8
+            score = res_base + expected * 1.2 + diversity + value_bonus + building_need
             return score, num
 
         # ── Buildings ──
