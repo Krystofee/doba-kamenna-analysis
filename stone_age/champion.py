@@ -161,15 +161,23 @@ class Champion(Strategy):
 
         my_mults = _my_multiplier_counts(state, pi)
 
+        # Estimate rounds remaining (games usually end around round 13-17)
+        # Use building stack depletion as a signal
+        min_stack = min((si.get("size", 7) for si in state.get("building_stacks", [{}])), default=7)
+        late_game = round_num >= 12 or min_stack <= 2
+
         # ── Field ──
         if loc == Location.FIELD:
+            if late_game:
+                # Late game: field only if farmer synergy is huge
+                farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
+                return (3.0 + farmer_cnt * 2.0 if farmer_cnt >= 2 and food_track < 8 else 2.0), 1
             if food_track < 3:
                 base = 25.0 - food_track * 3
             elif food_track < 6:
                 base = 12.0 - food_track
             else:
                 base = 3.0
-            # Farmer multiplier synergy: each farmer card makes food_track more valuable
             farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
             if farmer_cnt > 0 and food_track < 8:
                 base += farmer_cnt * 1.5
@@ -177,13 +185,15 @@ class Champion(Strategy):
 
         # ── Tool maker ──
         if loc == Location.TOOL_MAKER:
+            if late_game:
+                tm_cnt = my_mults.get(MultiplierType.TOOL_MAKER, 0)
+                return (3.0 + tm_cnt * 2.0 if tm_cnt >= 2 and tools_total < 10 else 2.0), 1
             if tools_total < 4:
                 base = 22.0 - tools_total * 2
             elif tools_total < 8:
                 base = 12.0 - tools_total
             else:
                 base = 3.0
-            # ToolMaker multiplier synergy
             tm_cnt = my_mults.get(MultiplierType.TOOL_MAKER, 0)
             if tm_cnt > 0 and tools_total < 10:
                 base += tm_cnt * 1.5
@@ -191,13 +201,15 @@ class Champion(Strategy):
 
         # ── Hut ──
         if loc == Location.HUT:
+            if late_game:
+                shaman_cnt = my_mults.get(MultiplierType.SHAMAN, 0)
+                return (3.0 + shaman_cnt * 2.0 if shaman_cnt >= 2 and people < 10 else 1.0), 2
             if round_num <= 3 and people < 7:
                 base = 20.0 - people
             elif people < 8:
                 base = 12.0 - people
             else:
                 base = 3.0
-            # Shaman multiplier synergy
             shaman_cnt = my_mults.get(MultiplierType.SHAMAN, 0)
             if shaman_cnt > 0 and people < 10:
                 base += shaman_cnt * 1.5
