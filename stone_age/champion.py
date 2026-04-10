@@ -159,29 +159,49 @@ class Champion(Strategy):
     def _eval(self, loc, mn, mx, me, res, total_res, food_track, tools_total,
               people, round_num, my_syms, num_players, state, pi):
 
+        my_mults = _my_multiplier_counts(state, pi)
+
         # ── Field ──
         if loc == Location.FIELD:
             if food_track < 3:
-                return 25.0 - food_track * 3, 1
+                base = 25.0 - food_track * 3
             elif food_track < 6:
-                return 12.0 - food_track, 1
-            return 3.0, 1
+                base = 12.0 - food_track
+            else:
+                base = 3.0
+            # Farmer multiplier synergy: each farmer card makes food_track more valuable
+            farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
+            if farmer_cnt > 0 and food_track < 8:
+                base += farmer_cnt * 1.5
+            return base, 1
 
         # ── Tool maker ──
         if loc == Location.TOOL_MAKER:
             if tools_total < 4:
-                return 22.0 - tools_total * 2, 1
+                base = 22.0 - tools_total * 2
             elif tools_total < 8:
-                return 12.0 - tools_total, 1
-            return 3.0, 1
+                base = 12.0 - tools_total
+            else:
+                base = 3.0
+            # ToolMaker multiplier synergy
+            tm_cnt = my_mults.get(MultiplierType.TOOL_MAKER, 0)
+            if tm_cnt > 0 and tools_total < 10:
+                base += tm_cnt * 1.5
+            return base, 1
 
         # ── Hut ──
         if loc == Location.HUT:
             if round_num <= 3 and people < 7:
-                return 20.0 - people, 2
+                base = 20.0 - people
             elif people < 8:
-                return 12.0 - people, 2
-            return 3.0, 2
+                base = 12.0 - people
+            else:
+                base = 3.0
+            # Shaman multiplier synergy
+            shaman_cnt = my_mults.get(MultiplierType.SHAMAN, 0)
+            if shaman_cnt > 0 and people < 10:
+                base += shaman_cnt * 1.5
+            return base, 2
 
         # ── Civilization cards ──
         if loc in CIV_CARD_LOCATIONS:
