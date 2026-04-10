@@ -257,10 +257,17 @@ class Champion(Strategy):
             if resource == Resource.FOOD:
                 food_needed = people - food_track
                 food = me["food"]
-                if food < food_needed * 2:
-                    num = max(mn, min(mx, food_needed))
-                    return 6.0 + (2.0 if food < food_needed else 0), max(mn, num)
-                return 1.0, mn
+                # Only hunt if we'll actually starve
+                if food + food_track < people:
+                    # Truly need food
+                    shortfall = people - food - food_track
+                    num = max(mn, min(mx, max(2, shortfall)))
+                    return 7.0 + shortfall, max(mn, num)
+                elif food < food_needed and food_track < people:
+                    # Some risk, minor hunt
+                    return 4.0, max(mn, min(mx, 2))
+                # Food track + tokens cover us — don't waste workers
+                return 0.5, mn
 
             value = RESOURCE_VALUES[resource]
             current = res.get(resource, 0)
