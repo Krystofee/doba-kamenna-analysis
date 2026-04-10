@@ -1,1 +1,2 @@
 {"type":"config","name":"Stone Age Champion Strategy Optimization","metricName":"combined_win_pct","metricUnit":"%","bestDirection":"higher"}
+{"run":1,"commit":"2cf063d","metric":44.1,"metrics":{"1v1_pct":48.6,"3p_pct":46.7,"4p_pct":37},"status":"keep","description":"Baseline: Champion = exact Greedy clone. 1v1=48.6%, 3P=46.7%, 4P=37.0%","timestamp":1775839787411,"segment":0,"confidence":null,"iterationTokens":165,"asi":{"hypothesis":"Establish baseline with Greedy clone","1v1":48.6,"3p":46.7,"4p":37}}

@@ -193,20 +193,28 @@ class Champion(Strategy):
             if not can_likely:
                 return -10.0, 1
 
-            base = 18.0 - cost * 2
+            base = 20.0 - cost * 2.5  # slot1=17.5, slot2=15, slot3=12.5, slot4=10
 
             card = _card_at_slot(state, slot_idx)
             if card:
                 if hasattr(card, 'symbol') and card.symbol:
                     delta = _green_score_delta(state, pi, card.symbol)
-                    base += delta * 1.5
+                    # Green set scoring is exponential — new symbols are worth a LOT
+                    base += delta * 2.0
                 if hasattr(card, 'multiplier') and card.multiplier:
                     delta = _sand_score_delta(state, pi, card.multiplier)
-                    base += delta * 0.8
-                    base += 3.0  # multiplier cards stack
+                    # Sand value = current delta + expected future growth
+                    rounds_left = max(1, 16 - round_num)
+                    future_growth = min(rounds_left * 0.3, 3.0)
+                    base += (delta + future_growth) * 1.0
+                    # Count how many of this type we already have
+                    my_mult = _my_multiplier_counts(state, pi)
+                    already = my_mult.get(card.multiplier, 0)
+                    if already >= 1:
+                        base += 2.0  # stacking bonus
 
             if not can_afford:
-                base -= 5.0
+                base -= 4.0
 
             return base, 1
 
