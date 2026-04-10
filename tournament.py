@@ -14,8 +14,9 @@ from typing import Any, Dict, List, Tuple
 from stone_age.runner import GameRunner
 from stone_age.report import generate_report
 
-# Competitive strategies
+# All competitive strategies + Champion
 ALL_STRATEGIES = [
+    "Champion",
     "GreedyStrategy",
     "CardCollector",
     "MultiplierSpecialist",

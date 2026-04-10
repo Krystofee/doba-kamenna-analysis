@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doba Kamenná — Kompletní 1v1 Průvodce</title>
+<style>
+:root {
+  --bg: #0c0f1a; --surface: #161b2e; --surface2: #1e2540; --surface3: #283050;
+  --text: #e8ecf4; --text2: #8892a8; --text3: #5a6480;
+  --accent: #f0c040; --accent2: #e8a820; --blue: #4ea8f0; --green: #50d890;
+  --red: #f06050; --orange: #f08830; --purple: #a070f0; --cyan: #40d8e8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  background: var(--bg); color: var(--text); line-height: 1.75;
+  max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 6rem;
+}
+h1 { font-size: 2.6rem; color: var(--accent); margin-bottom: 0.25rem; letter-spacing: -0.02em; line-height: 1.2; }
+.subtitle { color: var(--text2); font-size: 1.1rem; margin-bottom: 2.5rem; font-style: italic; }
+h2 {
+  font-size: 1.6rem; color: var(--accent); margin: 3.5rem 0 1rem;
+  padding-bottom: 0.5rem; border-bottom: 2px solid var(--surface3);
+}
+h3 { font-size: 1.2rem; color: var(--blue); margin: 2rem 0 0.75rem; }
+h4 { font-size: 1rem; color: var(--green); margin: 1.5rem 0 0.5rem; }
+p { margin-bottom: 1rem; color: var(--text); }
+strong { color: var(--accent2); }
+em { color: var(--blue); font-style: normal; }
+
+/* Navigation */
+nav {
+  position: sticky; top: 0; z-index: 100; background: var(--bg);
+  border-bottom: 1px solid var(--surface3); padding: 0.6rem 0; margin-bottom: 1rem;
+  display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.85rem;
+}
+nav a { color: var(--text2); text-decoration: none; transition: color 0.2s; }
+nav a:hover { color: var(--accent); }
+
+/* Cards / boxes */
+.card {
+  background: var(--surface); border-radius: 12px; padding: 1.5rem;
+  margin: 1.25rem 0; border-left: 4px solid var(--accent);
+}
+.card.blue { border-left-color: var(--blue); }
+.card.green { border-left-color: var(--green); }
+.card.red { border-left-color: var(--red); }
+.card.purple { border-left-color: var(--purple); }
+.card.orange { border-left-color: var(--orange); }
+.card h4 { margin-top: 0; }
+.card p:last-child { margin-bottom: 0; }
+
+.tip {
+  background: var(--surface2); border-radius: 8px; padding: 1rem 1.25rem;
+  margin: 1rem 0; font-size: 0.95rem; border-left: 3px solid var(--cyan);
+}
+.tip::before { content: "💡 "; }
+.warning {
+  background: #2a1a1a; border-radius: 8px; padding: 1rem 1.25rem;
+  margin: 1rem 0; font-size: 0.95rem; border-left: 3px solid var(--red);
+}
+.warning::before { content: "⚠️ "; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { padding: 0.6rem 0.8rem; text-align: left; border-bottom: 1px solid var(--surface3); }
+th { background: var(--surface2); color: var(--accent); font-weight: 600; font-family: sans-serif; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+td { color: var(--text); }
+tr:hover { background: var(--surface); }
+.num { text-align: right; font-family: 'Courier New', monospace; }
+
+/* Priority bars */
+.prio { display: flex; align-items: center; gap: 0.5rem; margin: 0.4rem 0; font-size: 0.9rem; }
+.prio-label { width: 140px; color: var(--text2); flex-shrink: 0; font-family: sans-serif; font-size: 0.85rem; }
+.prio-bar { flex: 1; height: 24px; background: var(--surface3); border-radius: 4px; overflow: hidden; position: relative; }
+.prio-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 0.75rem; font-weight: 700; font-family: sans-serif; color: #000; }
+
+/* Phase timeline */
+.timeline { position: relative; padding-left: 2rem; margin: 1.5rem 0; }
+.timeline::before {
+  content: ''; position: absolute; left: 6px; top: 0; bottom: 0;
+  width: 3px; background: linear-gradient(var(--blue), var(--green), var(--accent));
+  border-radius: 2px;
+}
+.phase {
+  position: relative; margin-bottom: 2rem; padding-left: 1.5rem;
+}
+.phase::before {
+  content: ''; position: absolute; left: -2rem; top: 0.4rem;
+  width: 15px; height: 15px; border-radius: 50%; border: 3px solid;
+}
+.phase.p1::before { border-color: var(--blue); background: var(--surface); }
+.phase.p2::before { border-color: var(--green); background: var(--surface); }
+.phase.p3::before { border-color: var(--accent); background: var(--surface); }
+.phase h3 { margin-top: 0; }
+
+/* Formula */
+.formula {
+  background: var(--surface2); border-radius: 8px; padding: 1rem 1.5rem;
+  margin: 1rem 0; font-family: 'Courier New', monospace; font-size: 1rem;
+  text-align: center; color: var(--accent); letter-spacing: 0.02em;
+}
+
+/* Grid */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* Emoji section headers */
+.section-icon { font-size: 2rem; display: block; margin-bottom: 0.5rem; }
+
+ol, ul { margin: 0.5rem 0 1rem 1.5rem; }
+li { margin-bottom: 0.4rem; }
+li strong { color: var(--green); }
+</style>
+</head>
+<body>
+
+<h1>🪨 Doba Kamenná</h1>
+<p class="subtitle">Kompletní strategický průvodce pro 1v1 &mdash; založeno na analýze 50 000+ simulovaných her</p>
+
+<nav>
+  <a href="#filosofie">Filosofie</a>
+  <a href="#faze">3 Fáze</a>
+  <a href="#infrastruktura">Infrastruktura</a>
+  <a href="#karty">Karty</a>
+  <a href="#suroviny">Suroviny</a>
+  <a href="#budovy">Budovy</a>
+  <a href="#souper">Čtení soupeře</a>
+  <a href="#blocking">Blocking</a>
+  <a href="#chyby">Chyby</a>
+  <a href="#tahak">Tahák</a>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="filosofie">
+<h2><span class="section-icon">🏛️</span> Vítězná filosofie</h2>
+
+<p>Z 50 000+ odehraných her a 34 optimalizačních experimentů vyplývá jeden jasný závěr:</p>
+
+<div class="card">
+  <h4>Balance je král</h4>
+  <p>Nejlepší strategie (81.7% winrate) <strong>nikdy nespecializuje</strong>. Investuje přiměřeně do infrastruktury, agresivně sbírá civilizační karty, a staví budovy když si je může dovolit. Čistá specializace (jen karty, jen budovy, jen nástroje) vždy prohrává.</p>
+</div>
+
+<p>Tvůj cíl v každém kole: <strong>udělat nejefektivnější akci, která maximalizuje body na konci hry</strong>. Ne body teď — body na konci. A v tom je ten trik, protože většina bodů přichází z:</p>
+
+<div class="grid2">
+  <div class="card green">
+    <h4>🟢 Zelené karty (set collection)</h4>
+    <p>8 různých symbolů → <strong>64 bodů</strong><br>
+    6 symbolů → 36 bodů<br>
+    4 symboly → 16 bodů<br>
+    Exponenciální růst!</p>
+  </div>
+  <div class="card orange">
+    <h4>🟡 Pískové karty (multiplikátory)</h4>
+    <p>3× Farmer při food_track 7 → <strong>21 bodů</strong><br>
+    4× Builder při 6 budovách → <strong>24 bodů</strong><br>
+    Stackování jednoho typu je klíč.</p>
+  </div>
+</div>
+
+<p>Budovy dávají body <em>během hry</em> (okamžitě), ale karty dávají body <em>na konci</em> (často víc). Správný poměr je zhruba <strong>60% pozornosti kartám, 30% budovám, 10% infrastruktuře</strong>.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="faze">
+<h2><span class="section-icon">⏱️</span> Tři fáze hry</h2>
+
+<div class="timeline">
+  <div class="phase p1">
+    <h3>Fáze 1: Investice (kola 1–4)</h3>
+    <p>Buduj ekonomický základ. Tvůj cíl: <strong>food_track na 3–4, nástroje na 3–4, populace na 6</strong>.</p>
+    <p>V 1v1 můžeš obsadit jen <em>2 ze 3</em> infrastrukturních lokací za kolo (Pole, Nástroje, Chýše). Každé kolo si vyber dvě nejdůležitější.</p>
+    <div class="tip">Kolo 1–2: Pole + Nástroje. Kolo 3: Chýše + Pole (nebo Nástroje). Toto pořadí funguje v 80%+ her.</div>
+    <p>Zbylé panáčky pošli na <strong>různé suroviny</strong> — diverzifikace je klíčová pro flexibilní budovy a platby za karty.</p>
+  </div>
+
+  <div class="phase p2">
+    <h3>Fáze 2: Akumulace (kola 5–11)</h3>
+    <p>Jádro hry. Teď <strong>agresivně sbírej karty</strong>, stavěj budovy, a sbírej suroviny na obojí.</p>
+    <p>Ideální kolo vypadá takto:</p>
+    <ol>
+      <li><strong>1 panáček na kartu</strong> (levný slot 1–2 = nejlepší poměr VP/cena)</li>
+      <li><strong>1 panáček na budovu</strong> (pokud si ji můžeš dovolit)</li>
+      <li><strong>3 panáčci na suroviny</strong> (doplnit zásoby)</li>
+      <li><strong>Případně 1 na infrastrukturu</strong> (pokud food_track &lt; 5 nebo nástroje &lt; 5)</li>
+    </ol>
+    <div class="warning">Nikdy nelov, pokud food_track + zásoby jídla pokrývají krmení! Každý panáček na lovu je panáček, který NEMŮŽE sbírat suroviny nebo kupovat karty.</div>
+  </div>
+
+  <div class="phase p3">
+    <h3>Fáze 3: Bodování (kola 12+)</h3>
+    <p><strong>Přestaň investovat do infrastruktury.</strong> Každý panáček musí přímo generovat body.</p>
+    <ul>
+      <li>Utrácej všechny suroviny za budovy a karty</li>
+      <li>Blokuj soupeřovy klíčové karty (viz <a href="#blocking">Blocking</a>)</li>
+      <li>Neschovávej suroviny — 1 surovina = 1 bod. Ale v budově: 1 dřevo = 3 body, 1 zlato = 6 bodů!</li>
+    </ul>
+    <div class="tip">Sleduj zásobníky budov. Když je některý skoro prázdný (≤2 dlaždice), hra brzy skončí. Utrať všechno!</div>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="infrastruktura">
+<h2><span class="section-icon">🔧</span> Infrastruktura — kdy přestat investovat</h2>
+
+<p>V 1v1 platí pravidlo <strong>2 ze 3</strong> — za kolo můžeš obsadit jen 2 z lokací Pole/Chýše/Nástroje. To znamená, že musíš vybírat.</p>
+
+<h3>Prioritní pořadí</h3>
+<div class="prio"><span class="prio-label">🌾 Pole</span><div class="prio-bar"><div class="prio-fill" style="width:95%;background:linear-gradient(90deg,var(--green),var(--accent))">NEJVYŠŠÍ do ft=4</div></div></div>
+<div class="prio"><span class="prio-label">🔨 Nástroje</span><div class="prio-bar"><div class="prio-fill" style="width:82%;background:linear-gradient(90deg,var(--blue),var(--cyan))">VYSOKÁ do tt=4</div></div></div>
+<div class="prio"><span class="prio-label">🏠 Chýše</span><div class="prio-bar"><div class="prio-fill" style="width:65%;background:linear-gradient(90deg,var(--purple),var(--blue))">STŘEDNÍ do 6-7 lidí</div></div></div>
+
+<h3>Cílové hodnoty</h3>
+<table>
+  <thead><tr><th>Parametr</th><th>Cíl</th><th>Kdy přestat</th><th>Proč</th></tr></thead>
+  <tbody>
+    <tr><td>🌾 Food track</td><td class="num">4–5</td><td>Kolo 5–6</td><td>Při 6 lidech a ft=5 potřebuješ jen 1 jídlo navíc/kolo</td></tr>
+    <tr><td>🔨 Nástroje</td><td class="num">4–6</td><td>Kolo 5–7</td><td>Tools ≥5 → posílej jen 2 panáčky na kámen/zlato</td></tr>
+    <tr><td>👥 Populace</td><td class="num">6–7</td><td>Kolo 3–4</td><td>Více lidí = více krmeníproblémy. 7 je sweet spot.</td></tr>
+  </tbody>
+</table>
+
+<h3>Synergii s multiplikátory</h3>
+<p>Pokud máš <strong>2+ Farmer karty</strong>, pokračuj v Poli i po ft=5 (každý +1 food_track = +2 VP z karet). Stejně tak 2+ ToolMaker karty → pokračuj v nástrojích.</p>
+
+<div class="card purple">
+  <h4>Pravidlo 2 ze 3: Jak volit?</h4>
+  <p>Kola 1–2: <strong>Pole + Nástroje</strong> (vždy)<br>
+  Kolo 3: <strong>Chýše + {Pole nebo Nástroje}</strong> (podle toho, co je nižší)<br>
+  Kolo 4+: <strong>Nejnižší parametr + karty/suroviny</strong><br>
+  Kolo 12+: <strong>Nikdy infrastruktura</strong> (pokud nemáš silnou multiplikátor synergii)</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="karty">
+<h2><span class="section-icon">🃏</span> Civilizační karty — největší zdroj bodů</h2>
+
+<h3>Zelené karty: Set collection</h3>
+<p>Bodování je <strong>exponenciální</strong>: počet různých symbolů na druhou.</p>
+
+<div class="formula">
+  VP = (počet různých symbolů)²
+</div>
+
+<table>
+  <thead><tr><th>Symbolů</th><th>Body</th><th>+1 nový symbol</th><th>Hodnota dalšího</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td class="num">0</td><td>→ 1</td><td class="num" style="color:var(--text2)">+1</td></tr>
+    <tr><td>1</td><td class="num">1</td><td>→ 4</td><td class="num" style="color:var(--text2)">+3</td></tr>
+    <tr><td>2</td><td class="num">4</td><td>→ 9</td><td class="num" style="color:var(--green)">+5</td></tr>
+    <tr><td>3</td><td class="num">9</td><td>→ 16</td><td class="num" style="color:var(--green)">+7</td></tr>
+    <tr><td>4</td><td class="num">16</td><td>→ 25</td><td class="num" style="color:var(--accent)">+9</td></tr>
+    <tr><td>5</td><td class="num">25</td><td>→ 36</td><td class="num" style="color:var(--accent)">+11</td></tr>
+    <tr><td>6</td><td class="num">36</td><td>→ 49</td><td class="num" style="color:var(--orange)">+13</td></tr>
+    <tr><td>7</td><td class="num">49</td><td>→ 64</td><td class="num" style="color:var(--red)">+15 🔥</td></tr>
+  </tbody>
+</table>
+
+<div class="card green">
+  <h4>Klíčový insight: Hodnota nového symbolu roste s počtem</h4>
+  <p>Při 5 symbolech je <strong>6. symbol worth +11 VP</strong> — to je víc než většina budov! Vždy preferuj kartu s novým symbolem, i když je ve drahém slotu.</p>
+</div>
+
+<h3>Pískové karty: Multiplikátory</h3>
+<p>Každá karta se na konci hry vynásobí příslušným parametrem:</p>
+
+<table>
+  <thead><tr><th>Typ</th><th>Vzorec</th><th>Příklad</th><th>Strategie</th></tr></thead>
+  <tbody>
+    <tr><td>🌾 Farmer</td><td>počet karet × food_track</td><td>3 × 6 = <strong>18 VP</strong></td><td>Kombinuj s Polem</td></tr>
+    <tr><td>🔨 ToolMaker</td><td>počet karet × celk. nástroje</td><td>3 × 8 = <strong>24 VP</strong></td><td>Kombinuj s Nástroji</td></tr>
+    <tr><td>🏠 Builder</td><td>počet karet × počet budov</td><td>3 × 5 = <strong>15 VP</strong></td><td>Stavěj hodně budov</td></tr>
+    <tr><td>🧙 Shaman</td><td>počet karet × počet lidí</td><td>3 × 8 = <strong>24 VP</strong></td><td>Kombinuj s Chýší</td></tr>
+  </tbody>
+</table>
+
+<div class="tip">Pokud už máš 2 karty jednoho typu, <strong>agresivně sbírej další stejného typu</strong>. 3× Farmer při ft=7 = 21 VP. Ale nenech se tím odvést od zelených symbolů!</div>
+
+<h3>Jak platit za karty</h3>
+<p>Slot 1 stojí 1 surovinu, slot 2 stojí 2, atd. <strong>Vždy plať nejlevnějšími surovinami</strong> (dřevo → cihla → kámen → zlato). Drahé suroviny šetři na budovy, kde každý kus dává víc VP.</p>
+
+<div class="card blue">
+  <h4>Pravidlo routování surovin</h4>
+  <p>🪵 Dřevo a 🧱 Cihla → <strong>platba za karty</strong> (ztráta: 3–4 pipy)<br>
+  🪨 Kámen a 🥇 Zlato → <strong>platba za budovy</strong> (zisk: 5–6 pipů za kus)</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="suroviny">
+<h2><span class="section-icon">⛏️</span> Správa surovin</h2>
+
+<h3>Efektivita sběru</h3>
+<table>
+  <thead><tr><th>Surovina</th><th>Dělitel</th><th>Ø za 3 panáčky</th><th>Pip hodnota</th><th>Ø VP v budově</th></tr></thead>
+  <tbody>
+    <tr><td>🍖 Jídlo</td><td class="num">÷2</td><td class="num">5.3</td><td class="num">—</td><td class="num">—</td></tr>
+    <tr><td>🪵 Dřevo</td><td class="num">÷3</td><td class="num">3.5</td><td class="num">3</td><td class="num">10.5</td></tr>
+    <tr><td>🧱 Cihla</td><td class="num">÷4</td><td class="num">2.6</td><td class="num">4</td><td class="num">10.5</td></tr>
+    <tr><td>🪨 Kámen</td><td class="num">÷5</td><td class="num">2.1</td><td class="num">5</td><td class="num">10.5</td></tr>
+    <tr><td>🥇 Zlato</td><td class="num">÷6</td><td class="num">1.8</td><td class="num">6</td><td class="num">10.5</td></tr>
+  </tbody>
+</table>
+
+<p>Zajímavé: VP v budově na 3 panáčky je <strong>stejné pro všechny suroviny</strong> (~10.5). Ale s nástroji se drahé suroviny vyplatí víc (nástroje přidávají fixní bonus k hodu, což drahým surovinám pomáhá víc relativně).</p>
+
+<h3>Pravidla pro 1v1</h3>
+
+<div class="card red">
+  <h4>⚡ Exkluzivní oblasti — gamechanger v 1v1!</h4>
+  <p>V duelu může na každé surovinou oblasti (les, hliniště, lom, řeka) být <strong>jen 1 hráč</strong>. Kdo dá panáčky první, zablokuje soupeře!</p>
+  <p>To znamená:</p>
+  <ul>
+    <li><strong>Diverzifikuj</strong> — nedávej všechny panáčky na jednu oblast</li>
+    <li><strong>Reaguj</strong> — pokud soupeř obsadí lom, jdi na řeku (nebo naopak)</li>
+    <li><strong>Plánuj dopředu</strong> — pokud potřebuješ kámen na budovu, dej tam panáčky brzy</li>
+  </ul>
+</div>
+
+<h3>Kolik panáčků kam?</h3>
+<div class="tip">Základní pravidlo: <strong>3 panáčci na oblast</strong>. Výjimka: s nástroji ≥5 stačí <strong>2 panáčci na kámen/zlato</strong> — ušetříš panáčka pro kartu nebo budovu.</div>
+
+<h3>Nikdy nelov (skoro nikdy)</h3>
+<p>Lov je past. Jídlo za 2 hodu je sice efektivní, ale <strong>jídlo nepřináší žádné VP na konci hry</strong>. Každý panáček na lovu je panáček, který mohl sbírat suroviny (= VP v budovách) nebo kupovat karty (= VP z setů).</p>
+<p>Lov jen když: <code>food_track + zásoby jídla &lt; počet lidí</code>. Jinak <strong>nikdy</strong>.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="budovy">
+<h2><span class="section-icon">🏗️</span> Budovy</h2>
+
+<h3>3 typy budov</h3>
+<table>
+  <thead><tr><th>Typ</th><th>Popis</th><th>Strategie</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Pevné</strong></td><td>Přesně dané suroviny (např. 2W+1S)</td><td>Sbírej co budova potřebuje</td></tr>
+    <tr><td><strong>Flexibilní</strong></td><td>N surovin, min. K typů</td><td>Diverzifikuj suroviny</td></tr>
+    <tr><td><strong>Libovolné</strong></td><td>1–7 surovin, cokoliv</td><td>Nasyp co nejvíc zlata a kamene!</td></tr>
+  </tbody>
+</table>
+
+<div class="card green">
+  <h4>VP výpočet budov</h4>
+  <p>VP = součet pip hodnot zaplacených surovin.<br>
+  7 × zlato v libovolné budově = <strong>42 VP</strong> z jedné akce! To je víc než celá zelená sada se 6 symboly.</p>
+</div>
+
+<h3>Kdy stavět?</h3>
+<ul>
+  <li><strong>Vždy</strong> když máš suroviny a je dostupná budova — okamžité VP jsou cenné</li>
+  <li><strong>Preferuj libovolné budovy</strong> když máš zlato/kámen — maximalizuješ VP</li>
+  <li><strong>Builder karty</strong> zvyšují hodnotu každé budovy — pokud máš 2+ Builder karty, stavěj agresivně</li>
+</ul>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="souper">
+<h2><span class="section-icon">👁️</span> Čtení soupeře</h2>
+
+<p>V 1v1 je čtení soupeře <strong>kritické</strong>. Vše je viditelné — jeho karty, suroviny, infrastruktura.</p>
+
+<h3>Co sledovat</h3>
+<table>
+  <thead><tr><th>Signál</th><th>Co to znamená</th><th>Tvoje reakce</th></tr></thead>
+  <tbody>
+    <tr><td>5+ zelených symbolů</td><td>Jde na set completion</td><td><strong>Zablokuj chybějící symboly!</strong></td></tr>
+    <tr><td>3+ Farmer karty</td><td>Stackuje Farmery</td><td>Konkuruj mu o Pole</td></tr>
+    <tr><td>3+ ToolMaker karty</td><td>Stackuje ToolMakery</td><td>Konkuruj o Nástroje</td></tr>
+    <tr><td>3+ Shaman karty</td><td>Stackuje Shamany</td><td>Konkuruj o Chýši</td></tr>
+    <tr><td>3+ Builder karty</td><td>Stackuje Buildery</td><td>Ber budovy před ním</td></tr>
+    <tr><td>Hromadí jednu surovinu</td><td>Připravuje se na budovu</td><td>Zablokuj tu oblast</td></tr>
+  </tbody>
+</table>
+
+<div class="card orange">
+  <h4>Výpočet denial hodnoty</h4>
+  <p>Soupeř má 5 zelených symbolů. Na stole leží karta s jeho 6. symbolem ve slotu 1 (cena 1 surovina).</p>
+  <p>Hodnota pro soupeře: 6² − 5² = <strong>11 VP</strong>.<br>
+  Hodnota pro tebe (nový symbol): řekněme +5 VP.<br>
+  Celková hodnota akce: 5 (tvůj zisk) + 11 (soupeřova ztráta) = <strong>16 VP swing</strong>!</p>
+  <p>I kdyby ta karta pro tebe nebyla ideální, <strong>vem ji</strong>.</p>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="blocking">
+<h2><span class="section-icon">🚫</span> Blocking — tajná zbraň</h2>
+
+<div class="card red">
+  <h4>Klíčový insight z 50 000 her</h4>
+  <p>Můžeš položit panáčka na kartu nebo budovu a <strong>nekoupit ji</strong>. Panáček je "ztracen" (nedělá nic produktivního), ale <strong>zablokuješ soupeře</strong> na celé kolo.</p>
+  <p>Tato mechanika přidala Champion strategii <strong>+1.3% winrate</strong> — to je víc než většina jiných optimalizací.</p>
+</div>
+
+<h3>Kdy blokovat?</h3>
+<p>Blokuj když soupeřův zisk z karty přesahuje <strong>~10 VP</strong>. Tvůj panáček "stojí" ~5 VP (co by jinak mohl dělat), takže čistý zisk z blokování je denial − 5.</p>
+
+<table>
+  <thead><tr><th>Situace</th><th>Soupeřův zisk</th><th>Blokovat?</th></tr></thead>
+  <tbody>
+    <tr><td>Soupeř potřebuje 7. zelený symbol</td><td class="num" style="color:var(--red)">+15 VP</td><td><strong>ANO</strong> — absolutní priorita</td></tr>
+    <tr><td>Soupeř potřebuje 6. zelený symbol</td><td class="num" style="color:var(--orange)">+13 VP</td><td><strong>ANO</strong></td></tr>
+    <tr><td>Soupeř doplní 4. Farmer při ft=7</td><td class="num" style="color:var(--orange)">+7 VP + budoucí</td><td><strong>ANO</strong> pokud nemáš lepší tah</td></tr>
+    <tr><td>Soupeř potřebuje 5. symbol</td><td class="num" style="color:var(--accent)">+11 VP</td><td><strong>ANO</strong></td></tr>
+    <tr><td>Soupeř dostane 3. symbol</td><td class="num" style="color:var(--text2)">+5 VP</td><td>NE — radši udělej něco produktivního</td></tr>
+  </tbody>
+</table>
+
+<div class="tip">Blokování je nejefektivnější v <strong>pozdní fázi hry</strong> (kola 12+), kdy soupeřovy karty mají vysokou hodnotu a zbývá málo kol.</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="chyby">
+<h2><span class="section-icon">💀</span> Nejčastější chyby</h2>
+
+<div class="grid2">
+  <div class="card red">
+    <h4>❌ Příliš mnoho lovu</h4>
+    <p>Food track na 4–5 pokryje většinu potřeb. Lov je ztráta akce. Agenti, kteří lovili, měli o 30% nižší winrate.</p>
+  </div>
+  <div class="card red">
+    <h4>❌ Hromadění surovin</h4>
+    <p>Na konci hry je 1 surovina = 1 VP. Ale v budově: dřevo = 3 VP, zlato = 6 VP. <strong>Utrať všechno.</strong></p>
+  </div>
+  <div class="card red">
+    <h4>❌ Investice do infrastruktury v pozdní fázi</h4>
+    <p>Pole v kole 13 = ztráta panáčka. Food track se vyplatí jen prvních 5 kol (ROI: ušetřený lov × zbývající kola).</p>
+  </div>
+  <div class="card red">
+    <h4>❌ Ignorování zelených setů</h4>
+    <p>PeopleFirst strategie měla 11.5% winrate. Proč? 0 zelených karet = 0 bodů z nejsilnější mechaniky ve hře.</p>
+  </div>
+  <div class="card red">
+    <h4>❌ Přílišná specializace</h4>
+    <p>BuilderRush (jen budovy) = 0.9% winrate. FoodEngine (jen food track) = 76.5%. Balance = 81.7%. Nespecializuj se na jedno.</p>
+  </div>
+  <div class="card red">
+    <h4>❌ Ignorování soupeře</h4>
+    <p>Nesledovat soupeřovy karty = neblokovat 15 VP swing. Opponent profiling přidalo +1.3% Champion strategii.</p>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<section id="tahak">
+<h2><span class="section-icon">📋</span> Tahák — rychlá reference</h2>
+
+<div class="card">
+<h4>Každé kolo se zeptej:</h4>
+<ol>
+  <li><strong>Potřebuji infrastrukturu?</strong> → ft &lt; 4? nástroje &lt; 4? populace &lt; 6? Pokud ano, vyber max 1 (2 v kolech 1-3).</li>
+  <li><strong>Je na stole karta s novým symbolem?</strong> → Kup ji. Hlavně pokud máš 4+ symbolů.</li>
+  <li><strong>Může soupeř získat mega-kartu?</strong> → Zablokuj (i bez koupě) pokud denial &gt; 10 VP.</li>
+  <li><strong>Mohu si dovolit budovu?</strong> → Postav. Plať drahými surovinami.</li>
+  <li><strong>Kam poslat zbylé panáčky?</strong> → Na suroviny, které nemám (diverzifikace). Nikdy na lov.</li>
+</ol>
+</div>
+
+<div class="card blue">
+<h4>Prioritní skóre (čím vyšší = důležitější)</h4>
+<div class="prio"><span class="prio-label">Nový zelený symbol</span><div class="prio-bar"><div class="prio-fill" style="width:95%;background:var(--green)">~20 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Block soupeři 7. symbol</span><div class="prio-bar"><div class="prio-fill" style="width:90%;background:var(--red)">15 VP denial</div></div></div>
+<div class="prio"><span class="prio-label">Pole (ft < 3)</span><div class="prio-bar"><div class="prio-fill" style="width:85%;background:var(--accent)">~25 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Budova (15+ VP)</span><div class="prio-bar"><div class="prio-fill" style="width:80%;background:var(--orange)">~18 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Matching multiplier</span><div class="prio-bar"><div class="prio-fill" style="width:72%;background:var(--purple)">~16 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Nástroje (tt < 4)</span><div class="prio-bar"><div class="prio-fill" style="width:70%;background:var(--blue)">~16 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Levná karta (slot 1)</span><div class="prio-bar"><div class="prio-fill" style="width:65%;background:var(--cyan)">~15 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Suroviny (zlatko/kámen)</span><div class="prio-bar"><div class="prio-fill" style="width:50%;background:var(--text2)">~12 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Chýše (ppl < 7)</span><div class="prio-bar"><div class="prio-fill" style="width:48%;background:var(--purple)">~13 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Suroviny (dřevo/cihla)</span><div class="prio-bar"><div class="prio-fill" style="width:40%;background:var(--text3)">~10 bodů</div></div></div>
+<div class="prio"><span class="prio-label">Lov</span><div class="prio-bar"><div class="prio-fill" style="width:10%;background:var(--red)">~1</div></div></div>
+</div>
+
+<div class="card orange">
+<h4>Routování surovin — přehled</h4>
+<table>
+  <thead><tr><th>Surovina</th><th>Prioritní použití</th><th>Záložní použití</th></tr></thead>
+  <tbody>
+    <tr><td>🪵 Dřevo</td><td>Platba za karty</td><td>Flexibilní budovy</td></tr>
+    <tr><td>🧱 Cihla</td><td>Platba za karty</td><td>Flexibilní budovy</td></tr>
+    <tr><td>🪨 Kámen</td><td>Libovolné/pevné budovy</td><td>Platba za drahé karty</td></tr>
+    <tr><td>🥇 Zlato</td><td>Libovolné budovy (MAX VP)</td><td>Nikdy na karty pokud možno</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="card">
+<h4>Vzorec pro hodnotu dalšího zeleného symbolu</h4>
+<div class="formula">VP přírůstek = 2n + 1 &nbsp;&nbsp; (kde n = aktuální počet unikátních symbolů)</div>
+<p style="text-align:center;color:var(--text2);font-size:0.9rem">Při 0 symbolech: +1. Při 4: +9. Při 7: +15. <strong>Čím víc máš, tím víc je další worth.</strong></p>
+</div>
+
+</div>
+</section>
+
+<footer style="margin-top:4rem;padding-top:2rem;border-top:1px solid var(--surface3);color:var(--text3);font-size:0.85rem;text-align:center">
+  <p>Vygenerováno z analýzy 50 000+ simulovaných her Stone Age • 34 optimalizačních experimentů • 12 strategií<br>
+  Champion strategie: 59.2% combined win rate (1v1=59.4%, 3P=60.7%, 4P=57.5%)</p>
+</footer>
+
+</body>
+</html>
