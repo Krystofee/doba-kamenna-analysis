@@ -34,10 +34,23 @@
 - Sand card valuation is very sensitive: ×1.0 + stacking+2.0 is near-optimal
 - 1v1 and 4P have opposite preferences (1v1→resources, 4P→cards)
 
+## Tried round 3
+- Threshold card denial >=10 (neutral — not enough high-denial situations)
+- Threshold card denial >=8 (same as >=10)
+- 4P blocking (marginal +0.5% multi-seed)
+- Infra denial: deny Field/Tools to Farmer/ToolMaker stackers (marginal +0.1% multi-seed but logical)
+- Raw card denial ×0.4 (catastrophic — distorts all priorities)
+
+## What worked in round 3
+- Opponent profiling: _profile_opponent detects green_count, missing_symbols, dom_mult, dom_count
+- Smart denial: _smart_denial uses profiles for targeted card denial
+- BLOCKING: pure denial placement (can't afford but blocks opponent) when denial>=10 VP
+
 ## Untried ideas
-- Opponent score awareness: when behind, take riskier cards; when ahead, consolidate
-- In 2P: block opponent's key resource gathering area
-- Civ card VP/cost efficiency: prefer high-value cheap cards over low-value expensive ones
-- Resource gathering: choose resource that completes a building NEXT turn
-- Dynamic worker count: send 4 workers when tools are high enough
-- Adaptive civ card valuation based on current card count (first few cards worth more)
+- Score-aware play: when behind, take riskier cards; when ahead, consolidate with buildings
+- In 2P: block opponent's key resource area (exclusive in 2P!)
+- Building denial: block high-VP buildings from opponents (like card blocking)
+- Shaman denial: deny Hut when opponent stacks Shaman cards
+- Adaptive late_game threshold based on opponent score gap
+- Card count awareness: first few cards worth more (0 cards → take anything)
+- Worker dump optimization: where to place remaining workers when no good options left

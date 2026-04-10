@@ -283,6 +283,13 @@ class Champion(Strategy):
             shaman_cnt = my_mults.get(MultiplierType.SHAMAN, 0)
             if shaman_cnt > 0 and people < 10:
                 base += shaman_cnt * 1.5
+            # Deny hut to opponent stacking Shaman cards
+            for opp in range(num_players):
+                if opp != pi:
+                    p = _profile_opponent(state, opp)
+                    if p["dom_mult"] == MultiplierType.SHAMAN and p["dom_count"] >= 2:
+                        base += p["dom_count"] * 0.8
+                        break
             return base, 2
 
         # ── Civilization cards (with opponent profiling + blocking) ──
