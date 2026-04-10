@@ -19,6 +19,7 @@ from stone_age.strategies_v2 import (
     Hybrid, Tempo, ScoreMaximizer, AdaptivePhased, GoldRush,
 )
 from stone_age.strategies_v3 import WoodEngine
+from stone_age.champion import Champion
 
 
 @dataclass
@@ -76,6 +77,7 @@ def _run_single_game(args: Tuple) -> GameResult:
         "AdaptivePhased": AdaptivePhased,
         "GoldRush": GoldRush,
         "WoodEngine": WoodEngine,
+        "Champion": Champion,
     }
     strategies: List[Strategy] = []
     for cls_name, name, s_seed in strategy_configs:

@@ -1,0 +1,299 @@
+"""
+Stone Age – Champion strategy (autoresearch target).
+
+Started from GreedyStrategy baseline, iteratively tuned via autoresearch.
+Optimizes combined win rate across 2P, 3P, and 4P formats.
+"""
+from __future__ import annotations
+
+from typing import Dict, List, Optional, Tuple
+
+from stone_age.game_data import (
+    BUILDING_LOCATIONS,
+    CIV_CARD_LOCATIONS,
+    GATHERING_RESOURCES,
+    LOCATION_RESOURCE,
+    RESOURCE_LOCATIONS,
+    RESOURCE_PIPS,
+    RESOURCE_VALUES,
+    TRADEABLE_RESOURCES,
+    BuildingTile,
+    BuildingType,
+    CivSymbol,
+    Location,
+    MultiplierType,
+    Resource,
+)
+from stone_age.strategy import (
+    Strategy,
+    _can_pay_flex,
+    _make_flex_payment,
+    _pay_cheapest,
+    _pay_most_expensive,
+    _player_resources,
+)
+
+
+def _me(state, pi):
+    return state["players"][pi]
+
+
+def _my_symbols(state, pi):
+    symbols = set()
+    for cd in _me(state, pi).get("civ_card_details", []):
+        s = cd.get("symbol")
+        if s is not None:
+            symbols.add(s)
+    return symbols
+
+
+def _my_multiplier_counts(state, pi):
+    counts = {}
+    for cd in _me(state, pi).get("civ_card_details", []):
+        m = cd.get("multiplier")
+        if m is not None:
+            counts[m] = counts.get(m, 0) + 1
+    return counts
+
+
+def _card_at_slot(state, slot_idx):
+    cards = state.get("civ_display_cards", [])
+    return cards[slot_idx] if slot_idx < len(cards) else None
+
+
+def _green_score_delta(state, pi, symbol):
+    """How many VP does adding this symbol give us?"""
+    symbols = []
+    for cd in _me(state, pi).get("civ_card_details", []):
+        s = cd.get("symbol")
+        if s is not None:
+            symbols.append(s)
+
+    def _calc(syms):
+        counts = {}
+        for s in syms:
+            counts[s] = counts.get(s, 0) + 1
+        if not counts:
+            return 0
+        total = 0
+        for sn in range(1, max(counts.values()) + 1):
+            sz = sum(1 for c in counts.values() if c >= sn)
+            total += sz * sz
+        return total
+
+    return _calc(symbols + [symbol]) - _calc(symbols)
+
+
+def _sand_score_delta(state, pi, mult_type):
+    """How many VP does adding this multiplier card give us?"""
+    me = _me(state, pi)
+    if mult_type == MultiplierType.FARMER:
+        return me["food_track"]
+    elif mult_type == MultiplierType.TOOL_MAKER:
+        return sum(me["tools"])
+    elif mult_type == MultiplierType.BUILDER:
+        return me["buildings_built"]
+    elif mult_type == MultiplierType.SHAMAN:
+        return me["people"]
+    return 0
+
+
+def _building_vp(tile, res):
+    """Calculate VP we'd get from this building."""
+    if tile.building_type == BuildingType.FIXED:
+        if all(res.get(r, 0) >= n for r, n in tile.cost.items()):
+            return tile.fixed_vp
+        return None
+    elif tile.building_type == BuildingType.FLEXIBLE:
+        payment = _make_flex_payment(res, tile.count, tile.min_types, maximize_vp=True)
+        if payment:
+            return sum(RESOURCE_PIPS[r] * n for r, n in payment.items())
+        return None
+    elif tile.building_type == BuildingType.ANY:
+        total = sum(res.values())
+        if total > 0:
+            payment = _pay_most_expensive(res, min(7, total))
+            if payment:
+                return sum(RESOURCE_PIPS[r] * n for r, n in payment.items())
+        return None
+    return None
+
+
+class Champion(Strategy):
+    """
+    Champion strategy — tuned for maximum combined win rate.
+
+    Key design principles (from tournament analysis):
+    - Moderate infrastructure: food_track 4-5, tools 3-5, people 6-7
+    - Aggressive civ card acquisition (biggest VP source in the game)
+    - Smart card evaluation: green set delta + sand multiplier value
+    - Buildings when affordable (VP during game + builder multiplier)
+    - Resource diversity for flex/any buildings
+    - Efficient food management (never overhunt)
+    """
+
+    def choose_placement(self, state, pi, available):
+        me = _me(state, pi)
+        res = _player_resources(state, pi)
+        total_res = sum(res.values())
+        food_track = me["food_track"]
+        tools_total = sum(me["tools"])
+        people = me["people"]
+        round_num = state["round"]
+        my_syms = _my_symbols(state, pi)
+        num_players = state["num_players"]
+
+        best = (-999.0, available[0][0], available[0][1])
+
+        for loc, mn, mx in available:
+            score, num = self._eval(
+                loc, mn, mx, me, res, total_res, food_track, tools_total,
+                people, round_num, my_syms, num_players, state, pi,
+            )
+            if score > best[0]:
+                best = (score, loc, num)
+
+        self.think(f"champion: {best[1].value}×{best[2]} ({best[0]:.1f})")
+        return best[1], best[2]
+
+    def _eval(self, loc, mn, mx, me, res, total_res, food_track, tools_total,
+              people, round_num, my_syms, num_players, state, pi):
+
+        # ── Field ──
+        if loc == Location.FIELD:
+            if food_track < 3:
+                return 25.0 - food_track * 3, 1
+            elif food_track < 6:
+                return 12.0 - food_track, 1
+            return 3.0, 1
+
+        # ── Tool maker ──
+        if loc == Location.TOOL_MAKER:
+            if tools_total < 4:
+                return 22.0 - tools_total * 2, 1
+            elif tools_total < 8:
+                return 12.0 - tools_total, 1
+            return 3.0, 1
+
+        # ── Hut ──
+        if loc == Location.HUT:
+            if round_num <= 3 and people < 7:
+                return 20.0 - people, 2
+            elif people < 8:
+                return 12.0 - people, 2
+            return 3.0, 2
+
+        # ── Civilization cards ──
+        if loc in CIV_CARD_LOCATIONS:
+            slot_idx = CIV_CARD_LOCATIONS.index(loc)
+            cost = slot_idx + 1
+            can_afford = total_res >= cost
+            can_likely = total_res + people * 1.5 >= cost
+
+            if not can_likely:
+                return -10.0, 1
+
+            base = 18.0 - cost * 2
+
+            card = _card_at_slot(state, slot_idx)
+            if card:
+                if hasattr(card, 'symbol') and card.symbol:
+                    delta = _green_score_delta(state, pi, card.symbol)
+                    base += delta * 1.5
+                if hasattr(card, 'multiplier') and card.multiplier:
+                    delta = _sand_score_delta(state, pi, card.multiplier)
+                    base += delta * 0.8
+                    base += 3.0  # multiplier cards stack
+
+            if not can_afford:
+                base -= 5.0
+
+            return base, 1
+
+        # ── Resource gathering ──
+        if loc in RESOURCE_LOCATIONS:
+            resource = LOCATION_RESOURCE[loc]
+
+            if resource == Resource.FOOD:
+                food_needed = people - food_track
+                food = me["food"]
+                if food < food_needed * 2:
+                    num = max(mn, min(mx, food_needed))
+                    return 6.0 + (2.0 if food < food_needed else 0), max(mn, num)
+                return 1.0, mn
+
+            value = RESOURCE_VALUES[resource]
+            current = res.get(resource, 0)
+            num = max(mn, min(mx, 3))
+            avg = 3.5 + tools_total * 0.15
+            expected = (avg * num) / value
+
+            diversity = max(0, 5 - current) * 0.5
+            value_bonus = (value - 3) * 0.8
+
+            building_need = 0.0
+            for si in state.get("building_stacks", []):
+                tile = si.get("top")
+                if tile and tile.building_type == BuildingType.FIXED and tile.cost:
+                    building_need += tile.cost.get(resource, 0) * 1.0
+            building_need = min(building_need, 3.0)
+
+            score = 8.0 + expected * 1.2 + diversity + value_bonus + building_need
+            return score, num
+
+        # ── Buildings ──
+        if loc in BUILDING_LOCATIONS:
+            idx = BUILDING_LOCATIONS.index(loc)
+            if idx < len(state["building_stacks"]):
+                si = state["building_stacks"][idx]
+                tile = si.get("top")
+                if tile:
+                    vp = _building_vp(tile, res)
+                    if vp is not None:
+                        return 14.0 + vp * 0.3, 1
+                    # How close?
+                    if tile.building_type == BuildingType.FIXED:
+                        missing = sum(max(0, n - res.get(r, 0)) for r, n in tile.cost.items())
+                        if missing <= 2:
+                            return 6.0, 1
+                    return 1.0, 1
+            return 0.0, 1
+
+        return 0.0, mn
+
+    # ── Non-placement decisions ──
+
+    def choose_tools(self, state, pi, dice_total, resource, available_tools):
+        divisor = RESOURCE_VALUES[resource]
+        used = []
+        running = dice_total
+        for idx, value in sorted(available_tools, key=lambda t: t[1]):
+            if (running + value) // divisor > running // divisor:
+                used.append(idx)
+                running += value
+        return used
+
+    def choose_building_payment(self, state, pi, tile):
+        res = _player_resources(state, pi)
+        if tile.building_type == BuildingType.FIXED:
+            return tile.cost if all(res.get(r, 0) >= n for r, n in tile.cost.items()) else None
+        elif tile.building_type == BuildingType.FLEXIBLE:
+            return _make_flex_payment(res, tile.count, tile.min_types, maximize_vp=True)
+        elif tile.building_type == BuildingType.ANY:
+            total = sum(res.values())
+            return _pay_most_expensive(res, min(7, total)) if total > 0 else None
+        return None
+
+    def choose_card_payment(self, state, pi, cost):
+        return _pay_cheapest(_player_resources(state, pi), cost)
+
+    def choose_resources(self, state, pi, count):
+        res = _player_resources(state, pi)
+        result = {}
+        for _ in range(count):
+            best_r = min(GATHERING_RESOURCES, key=lambda r: res.get(r, 0) + result.get(r, 0))
+            result[best_r] = result.get(best_r, 0) + 1
+        return result
+
+    def choose_feed_resources(self, state, pi, food_needed):
+        return _pay_cheapest(_player_resources(state, pi), food_needed) or {}
