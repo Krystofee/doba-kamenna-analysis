@@ -271,7 +271,11 @@ class Champion(Strategy):
 
             value = RESOURCE_VALUES[resource]
             current = res.get(resource, 0)
-            num = max(mn, min(mx, 3))
+            # Dynamic workers: with good tools, 2 workers for cheap res is enough
+            if value >= 5 and tools_total >= 5:
+                num = max(mn, min(mx, 2))  # stone/gold + good tools: 2 is efficient
+            else:
+                num = max(mn, min(mx, 3))
             avg = 3.5 + tools_total * 0.15
             expected = (avg * num) / value
 
