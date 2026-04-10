@@ -119,17 +119,73 @@ def _building_vp(tile, res):
     return None
 
 
+# ── Opponent profiling ────────────────────────────────────────────────────────
+
+def _profile_opponent(state, opp_pi):
+    """Infer opponent strategy from their visible card collection."""
+    me = _me(state, opp_pi)
+    symbols = set()
+    for cd in me.get("civ_card_details", []):
+        s = cd.get("symbol")
+        if s is not None:
+            symbols.add(s)
+    n = len(symbols)
+    # Next unique symbol is worth n² → (n+1)² = 2n+1
+    green_next_value = 2 * n + 1 if n < 8 else 0
+
+    mults = _my_multiplier_counts(state, opp_pi)
+    dom_type = max(mults, key=mults.get) if mults else None
+    dom_count = mults.get(dom_type, 0) if dom_type else 0
+
+    return {
+        "green_count": n,
+        "missing": set(CivSymbol) - symbols,
+        "green_next": green_next_value,
+        "dom_mult": dom_type,
+        "dom_count": dom_count,
+    }
+
+
+def _smart_denial(state, my_pi, card):
+    """Estimate card value to the strongest opponent using profiling.
+
+    Returns the max VP any opponent would gain from this card,
+    accounting for their detected strategy."""
+    best = 0.0
+    for opp in range(state["num_players"]):
+        if opp == my_pi:
+            continue
+        prof = _profile_opponent(state, opp)
+        v = 0.0
+        if hasattr(card, 'symbol') and card.symbol:
+            if card.symbol in prof["missing"]:
+                v += prof["green_next"]  # they want this symbol!
+            else:
+                v += 1.0  # duplicate
+        if hasattr(card, 'multiplier') and card.multiplier:
+            if card.multiplier == prof["dom_mult"]:
+                v += _sand_score_delta(state, opp, card.multiplier)
+                if prof["dom_count"] >= 2:
+                    v += 3.0  # stacking specialist
+            else:
+                v += _sand_score_delta(state, opp, card.multiplier) * 0.5
+        best = max(best, v)
+    return best
+
+
 class Champion(Strategy):
     """
     Champion strategy — tuned for maximum combined win rate.
 
-    Key design principles (from tournament analysis):
+    Key design principles:
     - Moderate infrastructure: food_track 4-5, tools 3-5, people 6-7
     - Aggressive civ card acquisition (biggest VP source in the game)
     - Smart card evaluation: green set delta + sand multiplier value
     - Buildings when affordable (VP during game + builder multiplier)
     - Resource diversity for flex/any buildings
     - Efficient food management (never overhunt)
+    - OPPONENT PROFILING: detect opponent strategies, deny critical cards
+    - BLOCKING: place workers on cards even without buying to deny opponents
     """
 
     def choose_placement(self, state, pi, available):
@@ -215,40 +271,47 @@ class Champion(Strategy):
                 base += shaman_cnt * 1.5
             return base, 2
 
-        # ── Civilization cards ──
+        # ── Civilization cards (with opponent profiling + blocking) ──
         if loc in CIV_CARD_LOCATIONS:
             slot_idx = CIV_CARD_LOCATIONS.index(loc)
             cost = slot_idx + 1
             can_afford = total_res >= cost
             can_likely = total_res + people * 1.5 >= cost
 
-            if not can_likely:
-                return -10.0, 1
-
-            base = 20.0 - cost * 2.5  # slot1=17.5, slot2=15, slot3=12.5, slot4=10
-
             card = _card_at_slot(state, slot_idx)
-            if card:
-                if hasattr(card, 'symbol') and card.symbol:
-                    delta = _green_score_delta(state, pi, card.symbol)
-                    # Green set scoring is exponential — new symbols are worth a LOT
-                    base += delta * 2.0
-                if hasattr(card, 'multiplier') and card.multiplier:
-                    delta = _sand_score_delta(state, pi, card.multiplier)
-                    # Sand value = current delta + expected future growth
-                    rounds_left = max(1, 16 - round_num)
-                    future_growth = min(rounds_left * 0.3, 3.0)
-                    base += (delta + future_growth) * 1.0
-                    # Count how many of this type we already have
-                    my_mult = _my_multiplier_counts(state, pi)
-                    already = my_mult.get(card.multiplier, 0)
-                    if already >= 1:
-                        base += 2.0  # stacking bonus
 
-            if not can_afford:
-                base -= 4.0
+            # ── Case 1: We can afford → evaluate normally + denial bonus ──
+            if can_likely:
+                base = 20.0 - cost * 2.5
+                if card:
+                    if hasattr(card, 'symbol') and card.symbol:
+                        base += _green_score_delta(state, pi, card.symbol) * 2.0
+                    if hasattr(card, 'multiplier') and card.multiplier:
+                        delta = _sand_score_delta(state, pi, card.multiplier)
+                        rounds_left = max(1, 16 - round_num)
+                        future = min(rounds_left * 0.3, 3.0)
+                        base += (delta + future) * 1.0
+                        already = my_mults.get(card.multiplier, 0)
+                        if already >= 1:
+                            base += 2.0
+                    # Smart denial: how much does best opponent want this card?
+                    denial = _smart_denial(state, pi, card)
+                    if denial > 6:
+                        base += (denial - 6) * 0.3  # credit for blocking high-value cards
+                if not can_afford:
+                    base -= 4.0
+                return base, 1
 
-            return base, 1
+            # ── Case 2: Can't afford → consider PURE BLOCKING ──
+            # Place a worker just to deny opponent, even without buying
+            # Only worth it if denial value exceeds worker opportunity cost (~5 VP)
+            if card and num_players <= 3:  # blocking less effective in 4P
+                denial = _smart_denial(state, pi, card)
+                # Worker opportunity cost: ~5 VP (what a worker could do elsewhere)
+                if denial >= 10:  # opponent gains 10+ VP → block is worth 1 worker
+                    return denial * 0.4 - 2.0, 1  # blocking score
+
+            return -10.0, 1
 
         # ── Resource gathering ──
         if loc in RESOURCE_LOCATIONS:
