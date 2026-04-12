@@ -228,10 +228,10 @@ class Champion(Strategy):
                 # Late game: field only if farmer synergy is huge
                 farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
                 return (3.0 + farmer_cnt * 2.0 if farmer_cnt >= 2 and food_track < 8 else 2.0), 1
-            if food_track < 3:
-                base = 25.0 - food_track * 3
-            elif food_track < 6:
-                base = 12.0 - food_track
+            if food_track < 4:
+                base = 26.0 - food_track * 3
+            elif food_track < 7:
+                base = 14.0 - food_track
             else:
                 base = 3.0
             farmer_cnt = my_mults.get(MultiplierType.FARMER, 0)
