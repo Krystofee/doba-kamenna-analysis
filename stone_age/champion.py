@@ -333,7 +333,7 @@ class Champion(Strategy):
                     base += 3.0  # must start collecting ASAP
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
-                        base += _green_score_delta(state, pi, card.symbol) * 2.0
+                        base += _green_score_delta(state, pi, card.symbol) * 2.2
                     if hasattr(card, 'multiplier') and card.multiplier:
                         delta = _sand_score_delta(state, pi, card.multiplier)
                         rounds_left = max(1, 16 - round_num)
