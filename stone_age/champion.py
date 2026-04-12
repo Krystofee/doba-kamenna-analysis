@@ -421,8 +421,21 @@ class Champion(Strategy):
             if cheap_res < 5 and value <= 4:
                 card_fuel_bonus = (5 - cheap_res) * 0.6
 
+            # In 2P: resource areas are exclusive. Prefer areas where we
+            # get more value per worker (factoring in exact dice + tools)
             res_base = 9.0 - num_players * 0.3
-            score = res_base + expected * 1.2 + diversity + value_bonus + building_need + card_fuel_bonus
+
+            # 2P exclusive area bonus: if this is an area we're strongest in
+            # (high tools + dice probability), prioritize it to deny opponent
+            exclusive_bonus = 0.0
+            if num_players == 2 and expected >= 2.0:
+                # How much would opponent get here? (rough estimate)
+                opp_tools = sum(state["players"][1 - pi]["tools"])
+                opp_expected = _exact_expected_resources(3, value, min(opp_tools, 4))
+                if expected > opp_expected + 0.5:
+                    exclusive_bonus = 1.0  # we're more efficient here
+
+            score = res_base + expected * 1.2 + diversity + value_bonus + building_need + card_fuel_bonus + exclusive_bonus
             return score, num
 
         # ── Buildings ──
