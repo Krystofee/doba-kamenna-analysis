@@ -309,6 +309,7 @@ class Game:
         self.btn_minus = pygame.Rect(20, H - 55, 35, 35)
         self.btn_plus = pygame.Rect(100, H - 55, 35, 35)
         self.btn_place = pygame.Rect(145, H - 55, 120, 35)
+        self.log_scroll = 0  # 0 = bottom (newest)
 
         self._do_ai_turns()
 
@@ -362,9 +363,59 @@ class Game:
     def _resolve(self):
         e = self.engine
         e.placements = self.placements
+
+        # Capture state BEFORE resolution for delta display
+        pre_food = [p.food for p in e.players]
+        pre_score = [p.score for p in e.players]
+        pre_res = [{r: p.resources.get(r, 0) for r in GATHERING_RESOURCES} for p in e.players]
+
+        # Clear engine log to capture only this round
+        log_start = len(e.log)
+
         e._resolution_phase()
         e._feeding_phase()
         e._capture_round_snapshot()
+
+        # Build detailed round log from engine output
+        round_lines = e.log[log_start:]
+        self.log.append(f"═══ Kolo {e.round_number} ═══")
+        for line in round_lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("==="):
+                self.log.append(stripped)
+
+        # Add human-readable feeding summary
+        for pi in range(2):
+            p = e.players[pi]
+            name = "Ty" if pi == 0 else self.opponent_name
+            food_gained = p.food - pre_food[pi] + p.people  # food_track was added then people subtracted
+            food_from_track = p.food_track
+            food_ate = p.people
+            self.log.append(
+                f"  {name}: krmení {food_ate} lidí "
+                f"(track dává {food_from_track}, "
+                f"z tokenů {max(0, food_ate - food_from_track)}). "
+                f"Jídlo: {pre_food[pi]} → {p.food}"
+            )
+
+        # Resource deltas
+        for pi in range(2):
+            p = e.players[pi]
+            name = "Ty" if pi == 0 else self.opponent_name
+            deltas = []
+            for r in GATHERING_RESOURCES:
+                d = p.resources.get(r, 0) - pre_res[pi].get(r, 0)
+                if d != 0:
+                    sign = "+" if d > 0 else ""
+                    rname = {Resource.WOOD:"dřevo", Resource.BRICK:"cihla",
+                             Resource.STONE:"kámen", Resource.GOLD:"zlato"}[r]
+                    deltas.append(f"{sign}{d} {rname}")
+            vp_delta = p.score - pre_score[pi]
+            if deltas or vp_delta:
+                parts = ", ".join(deltas)
+                vp_str = f", {'+' if vp_delta >= 0 else ''}{vp_delta} VP" if vp_delta else ""
+                self.log.append(f"  {name}: {parts}{vp_str}")
+
         e._cleanup_phase()
         e._check_game_end()
 
@@ -387,6 +438,7 @@ class Game:
             for s in self.slots:
                 s.workers = {0: 0, 1: 0}
             self.phase = "placement"
+            self.log_scroll = 0  # scroll to newest
             self.log = []
             self.available = self._get_available()
             self._do_ai_turns()
@@ -589,12 +641,43 @@ class Game:
             self.font_md.render_to(self.screen, (self.btn_resolve.x + 20, self.btn_resolve.y + 10),
                                    "⚡ Vyhodnotit kolo", (0, 0, 0))
 
-        # Log (right side)
-        lx = W // 2 + 50
-        ly = H - 60
-        for line in self.log[-3:]:
-            self.font_xs.render_to(self.screen, (lx, ly), line, C_TEXT3)
-            ly += 16
+        # Log (scrollable, right side under AI panel)
+        log_rect = pygame.Rect(W - 320, 395, 300, H - 395 - 75)
+        pygame.draw.rect(self.screen, C_PANEL, log_rect, border_radius=6)
+        pygame.draw.rect(self.screen, C_TEXT3, log_rect, 1, border_radius=6)
+        self.font_xs.render_to(self.screen, (log_rect.x + 8, log_rect.y + 5),
+                               "Log", C_ACCENT)
+
+        # Clip and draw log lines with scroll support
+        line_h = 15
+        max_lines = (log_rect.h - 25) // line_h
+        # Clamp scroll
+        total = len(self.log)
+        max_scroll = max(0, total - max_lines)
+        self.log_scroll = min(self.log_scroll, max_scroll)
+        start = max(0, total - max_lines - self.log_scroll)
+        end = start + max_lines
+        visible = self.log[start:end]
+        ly = log_rect.y + 22
+        clip = self.screen.get_clip()
+        self.screen.set_clip(pygame.Rect(log_rect.x + 4, log_rect.y + 20,
+                                          log_rect.w - 8, log_rect.h - 24))
+        for line in visible:
+            # Color by content
+            col = C_TEXT3
+            if line.startswith("═"):
+                col = C_ACCENT
+            elif "Ty:" in line:
+                col = C_HUMAN
+            elif "AI:" in line or self.opponent_name + ":" in line:
+                col = C_AI
+            elif "krmen" in line:
+                col = C_FOOD
+            elif "VP" in line or "rolled" in line:
+                col = C_TEXT2
+            self.font_xs.render_to(self.screen, (log_rect.x + 8, ly), line[:42], col)
+            ly += line_h
+        self.screen.set_clip(clip)
 
     def _draw_game_over(self):
         overlay = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -630,6 +713,9 @@ class Game:
                 return False
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._handle_click(event.pos)
+            if event.type == pygame.MOUSEWHEEL:
+                # Scroll log
+                self.log_scroll = max(0, self.log_scroll - event.y * 3)
             if event.type == pygame.MOUSEMOTION:
                 for s in self.slots:
                     s.hover = s.contains(event.pos)
