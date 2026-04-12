@@ -373,9 +373,14 @@ class Champion(Strategy):
                     building_need += tile.cost.get(resource, 0) * 1.0
             building_need = min(building_need, 3.0)
 
-            # Slightly lower resource base in 4P to favor card acquisition
-            res_base = 9.0 - num_players * 0.3  # 2P=8.4, 3P=8.1, 4P=7.8
-            score = res_base + expected * 1.2 + diversity + value_bonus + building_need
+            # Wood/brick are CRITICAL for card payments — always need some
+            cheap_res = res.get(Resource.WOOD, 0) + res.get(Resource.BRICK, 0)
+            card_fuel_bonus = 0.0
+            if cheap_res < 3 and value <= 4:  # wood or brick and we're low
+                card_fuel_bonus = (3 - cheap_res) * 1.0
+
+            res_base = 9.0 - num_players * 0.3
+            score = res_base + expected * 1.2 + diversity + value_bonus + building_need + card_fuel_bonus
             return score, num
 
         # ── Buildings ──
