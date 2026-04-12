@@ -447,12 +447,12 @@ class Champion(Strategy):
                 if tile:
                     vp = _building_vp(tile, res)
                     if vp is not None:
-                        # VP per action: buildings with 15+ VP are great
                         score = 12.0 + vp * 0.4
-                        # Builder multiplier synergy
                         builder_cnt = _my_multiplier_counts(state, pi).get(MultiplierType.BUILDER, 0)
                         if builder_cnt > 0:
                             score += builder_cnt * 1.0
+                        if late_game:
+                            score += 3.0  # spend everything!
                         return score, 1
                     # Can't afford — check if opponent can and it's worth blocking
                     opp_can_score = 0
