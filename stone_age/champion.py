@@ -338,10 +338,26 @@ class Champion(Strategy):
                         already = my_mults.get(card.multiplier, 0)
                         if already >= 1:
                             base += 2.0
-                    # Smart denial: how much does best opponent want this card?
+                    # Card immediate effect value
+                    if hasattr(card, 'effect') and card.effect:
+                        from stone_age.game_data import CardEffectType as CE
+                        eff = card.effect
+                        if eff.effect_type == CE.RESOURCE_CHOICE:
+                            base += eff.value * 0.8  # free resources!
+                        elif eff.effect_type == CE.EXTRA_CARD:
+                            base += 3.0  # free card
+                        elif eff.effect_type == CE.VP:
+                            base += eff.value * 0.3
+                        elif eff.effect_type == CE.AGRI_UP:
+                            base += 1.0 + my_mults.get(MultiplierType.FARMER, 0) * 0.5
+                        elif eff.effect_type == CE.TOOL_UP:
+                            base += 0.8 + my_mults.get(MultiplierType.TOOL_MAKER, 0) * 0.5
+                        elif eff.effect_type == CE.FOOD:
+                            base += min(eff.value * 0.1, 0.8)
+                    # Smart denial
                     denial = _smart_denial(state, pi, card)
                     if denial > 6:
-                        base += (denial - 6) * 0.3  # credit for blocking high-value cards
+                        base += (denial - 6) * 0.3
                 if not can_afford:
                     base -= 4.0
                 return base, 1
