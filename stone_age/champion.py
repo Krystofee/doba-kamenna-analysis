@@ -98,6 +98,29 @@ def _sand_score_delta(state, pi, mult_type):
     return 0
 
 
+# ── Dice probability ──────────────────────────────────────────────────────
+
+def _dice_dist(n: int) -> Dict[int, float]:
+    """Probability distribution of sum of n d6."""
+    dist: Dict[int, float] = {0: 1.0}
+    for _ in range(n):
+        nd: Dict[int, float] = {}
+        for s, p in dist.items():
+            for f in range(1, 7):
+                nd[s + f] = nd.get(s + f, 0) + p / 6.0
+        dist = nd
+    return dist
+
+_DICE = {n: _dice_dist(n) for n in range(8)}
+
+def _exact_expected_resources(n_dice: int, divisor: int, tool_bonus: int = 0) -> float:
+    """Exact expected resources from n dice + tool_bonus, divided by divisor."""
+    if n_dice <= 0:
+        return max(0, tool_bonus // divisor)
+    dist = _DICE.get(n_dice, _dice_dist(n_dice))
+    return sum((k + tool_bonus) // divisor * p for k, p in dist.items())
+
+
 def _building_vp(tile, res):
     """Calculate VP we'd get from this building."""
     if tile.building_type == BuildingType.FIXED:
@@ -353,13 +376,14 @@ class Champion(Strategy):
 
             value = RESOURCE_VALUES[resource]
             current = res.get(resource, 0)
-            # Dynamic workers: with good tools, 2 workers for cheap res is enough
             if value >= 5 and tools_total >= 5:
-                num = max(mn, min(mx, 2))  # stone/gold + good tools: 2 is efficient
+                num = max(mn, min(mx, 2))
             else:
                 num = max(mn, min(mx, 3))
-            avg = 3.5 + tools_total * 0.15
-            expected = (avg * num) / value
+            # Use exact dice probabilities instead of crude average
+            # Assume greedy tool usage: ~half of tools available for this gathering
+            est_tool_bonus = min(tools_total, 4)  # conservative tool estimate
+            expected = _exact_expected_resources(num, value, est_tool_bonus)
 
             diversity = max(0, 5 - current) * 0.5
             value_bonus = (value - 3) * 0.8
