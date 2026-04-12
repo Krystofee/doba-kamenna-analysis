@@ -32,7 +32,7 @@ from stone_age.champion import Champion
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 
-W, H = 1280, 800
+W, H = 1340, 880
 FPS = 30
 
 # Colors (earthy Stone Age palette)
@@ -71,6 +71,60 @@ STRATEGIES = {
     "Opportunist": Opportunist, "CardCollector": CardCollector,
     "Hybrid": Hybrid, "Random": RandomStrategy,
 }
+
+from stone_age.game_data import CardEffectType
+
+
+def _describe_card_effect(card) -> str:
+    """Human-readable card immediate effect."""
+    if not hasattr(card, 'effect') or not card.effect:
+        return ""
+    e = card.effect
+    labels = {
+        CardEffectType.FOOD: f"+{e.value} jídla",
+        CardEffectType.VP: f"+{e.value} VP okamžitě",
+        CardEffectType.RESOURCE_CHOICE: f"+{e.value} suroviny (výběr)",
+        CardEffectType.SPECIFIC_RESOURCE: f"+{e.value} {e.resource.value if e.resource else '?'}",
+        CardEffectType.TOOL_UP: "+1 nástroj",
+        CardEffectType.AGRI_UP: "+1 food track",
+        CardEffectType.EXTRA_CARD: "Extra karta zdarma!",
+        CardEffectType.ONE_TIME_TOOL: f"Jednoráz. nástroj ({e.value})",
+        CardEffectType.POTPOURRI: f"Potpourri ({e.value or '?'} kostek)",
+    }
+    return labels.get(e.effect_type, str(e.effect_type.value))
+
+
+def _describe_card_scoring(card) -> str:
+    """Human-readable card end-game scoring."""
+    if card.symbol:
+        return f"Zelený set: {card.symbol.value}"
+    if card.multiplier:
+        labels = {
+            MultiplierType.FARMER: "počet karet × food track",
+            MultiplierType.TOOL_MAKER: "počet karet × nástroje",
+            MultiplierType.BUILDER: "počet karet × budovy",
+            MultiplierType.SHAMAN: "počet karet × lidé",
+        }
+        return labels.get(card.multiplier, "?")
+    return ""
+
+
+def _describe_building(tile) -> List[str]:
+    """Human-readable building description."""
+    if tile.building_type == BuildingType.FIXED:
+        parts = []
+        for r, n in tile.cost.items():
+            names = {Resource.WOOD: "dřevo", Resource.BRICK: "cihla",
+                     Resource.STONE: "kámen", Resource.GOLD: "zlato"}
+            parts.append(f"{n}×{names.get(r, r.value)}")
+        return [f"Pevná: {' + '.join(parts)}", f"= {tile.fixed_vp} VP"]
+    elif tile.building_type == BuildingType.FLEXIBLE:
+        return [f"Flexibilní: {tile.count} sur., min {tile.min_types} typů",
+                f"VP = součet pipů"]
+    elif tile.building_type == BuildingType.ANY:
+        return ["Libovolná: 1–7 sur. cokoliv", "VP = součet pipů (max 42)"]
+    return ["?"]
+
 
 # ─── Human Strategy ───────────────────────────────────────────────────────────
 
@@ -194,18 +248,22 @@ def build_board_layout():
     for i, (loc, label, color) in enumerate(infra_data):
         slots.append(LocSlot(loc, ix, by + i * (sh + gap), sw, sh, label, color))
 
-    # Civ cards
-    cy = by + 5 * (sh + gap) + 15
+    # Civ cards (taller for descriptions)
+    cw = 145  # card width
+    ch = 110  # card height
+    cy = by + 5 * (sh + gap) + 10
     for i in range(4):
         loc = CIV_CARD_LOCATIONS[i]
-        slots.append(LocSlot(loc, bx + i * (93 + gap), cy, 93, sh + 30,
-                             f"Karta {i+1} (cena {i+1})", (60, 70, 90)))
+        slots.append(LocSlot(loc, bx + i * (cw + gap), cy, cw, ch,
+                             f"Karta {i+1}  (cena {i+1} sur.)", (60, 70, 90)))
 
-    # Buildings
-    by2 = cy + sh + 30 + gap + 10
+    # Buildings (taller for descriptions)
+    bw2 = sw + 40
+    bh2 = 85
+    by2 = cy + ch + gap + 5
     for i in range(2):
         loc = BUILDING_LOCATIONS[i]
-        slots.append(LocSlot(loc, bx + i * (sw + gap), by2, sw, sh + 15,
+        slots.append(LocSlot(loc, bx + i * (bw2 + gap), by2, bw2, bh2,
                              f"Budova {i+1}", (100, 80, 60)))
 
     return slots
@@ -420,7 +478,7 @@ class Game:
             s.draw(self.screen, self.font_sm, self.font_xs, avail_locs, self.selected)
 
     def _draw_cards_and_buildings(self):
-        # Draw card details on slots
+        # Draw detailed card info on slots
         for i in range(min(4, len(self.engine.civ_display))):
             card = self.engine.civ_display[i]
             slot = None
@@ -430,16 +488,39 @@ class Game:
                     break
             if slot and card:
                 r = slot.rect
-                name = card.name[:12]
-                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 22), name, C_TEXT2)
-                if card.symbol:
-                    self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38),
-                                           f"♦ {card.symbol.value}", C_GREEN)
-                elif card.multiplier:
-                    self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38),
-                                           f"★ {card.multiplier.value}", C_ORANGE)
+                ly = r.y + 20
 
-        # Building info
+                # Card name
+                self.font_xs.render_to(self.screen, (r.x + 5, ly), card.name, C_TEXT)
+                ly += 16
+
+                # Immediate effect (top)
+                effect_str = _describe_card_effect(card)
+                if effect_str:
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           f"\u25b6 {effect_str}", C_YELLOW)
+                    ly += 15
+
+                # Scoring type (bottom)
+                scoring = _describe_card_scoring(card)
+                if card.symbol:
+                    # Green: show symbol + current set info
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           f"\u2666 {card.symbol.value}", C_GREEN)
+                    ly += 15
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           "(set: r\u016fzn\u00e9\u00b2 = VP)", C_TEXT3)
+                elif card.multiplier:
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           f"\u2605 {card.multiplier.value}", C_ORANGE)
+                    ly += 15
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly), scoring, C_TEXT3)
+            elif slot:
+                r = slot.rect
+                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 40),
+                                       "\u2014 pr\u00e1zdn\u00fd \u2014", C_TEXT3)
+
+        # Building info with full descriptions
         for i in range(min(2, len(self.engine.building_stacks))):
             stack = self.engine.building_stacks[i]
             slot = None
@@ -450,10 +531,31 @@ class Game:
             if slot and stack:
                 tile = stack[-1]
                 r = slot.rect
-                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 22),
-                                       f"[{len(stack)} zbývá]", C_TEXT3)
-                desc = str(tile)[:25]
-                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38), desc, C_TEXT2)
+                ly = r.y + 20
+
+                self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                       f"[{len(stack)} zbývá v zásobníku]", C_TEXT3)
+                ly += 16
+
+                lines = _describe_building(tile)
+                for line in lines:
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly), line, C_TEXT)
+                    ly += 15
+
+                # Show if human can afford it
+                res = _player_resources(self.engine._create_state_view(), 0)
+                from stone_age.champion import _building_vp
+                vp = _building_vp(tile, res)
+                if vp is not None:
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           f"\u2705 M\u016f\u017ee\u0161 koupit ({vp} VP)", C_GREEN)
+                else:
+                    self.font_xs.render_to(self.screen, (r.x + 5, ly),
+                                           "\u274c Nem\u016f\u017ee\u0161 koupit", C_RED)
+            elif slot:
+                r = slot.rect
+                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 35),
+                                       "\u2014 pr\u00e1zdn\u00fd \u2014", C_TEXT3)
 
     def _draw_bottom_bar(self):
         bar = pygame.Rect(0, H - 70, W, 70)
