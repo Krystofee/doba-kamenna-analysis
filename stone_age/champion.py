@@ -441,7 +441,17 @@ class Champion(Strategy):
                         if builder_cnt > 0:
                             score += builder_cnt * 1.0
                         return score, 1
-                    # How close?
+                    # Can't afford — check if opponent can and it's worth blocking
+                    opp_can_score = 0
+                    for opp in range(num_players):
+                        if opp != pi:
+                            opp_res = _player_resources(state, opp)
+                            opp_vp = _building_vp(tile, opp_res)
+                            if opp_vp:
+                                opp_can_score = max(opp_can_score, opp_vp)
+                    if opp_can_score >= 15:  # opponent would get big VP
+                        return opp_can_score * 0.3, 1  # block!
+                    # How close am I?
                     if tile.building_type == BuildingType.FIXED:
                         missing = sum(max(0, n - res.get(r, 0)) for r, n in tile.cost.items())
                         if missing <= 2:
