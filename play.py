@@ -320,12 +320,24 @@ class Game:
         return []
 
     def _do_ai_turns(self):
-        """Let AI place workers until it's human's turn or placement done."""
-        while self.unplaced[1] > 0 and self.turn == 1:
+        """Let AI place workers. Keeps going until human needs to act or all done."""
+        safety = 0
+        while self.unplaced[1] > 0 and safety < 50:
+            safety += 1
+            # If human still has workers and it's human's turn, stop
+            if self.unplaced[0] > 0 and self.turn == 0:
+                break
+
             self.engine.placements = self.placements
             avail = self.engine._get_available_placements(1, self.unplaced[1])
             if not avail:
+                # AI has no valid placements — force hunting
+                from stone_age.game_data import Location as Loc
+                if Loc.HUNTING not in self.placements[1]:
+                    self.placements[1][Loc.HUNTING] = self.unplaced[1]
+                    self.unplaced[1] = 0
                 break
+
             sv = self.engine._create_state_view()
             strat = self.engine.strategies[1]
             loc, num = strat.choose_placement(sv, 1, avail)
@@ -342,8 +354,13 @@ class Game:
                 if s.loc == loc:
                     s.workers[1] = num
             self.log.append(f"AI: {loc.value} ×{num}")
-            self.turn = 0
+            self.turn = 0  # back to human
 
+            # If human has no workers left, keep going as AI
+            if self.unplaced[0] <= 0:
+                self.turn = 1
+
+        # Check if placement phase is done
         if self.unplaced[0] <= 0 and self.unplaced[1] <= 0:
             self.phase = "resolve"
         self.available = self._get_available()
@@ -357,8 +374,21 @@ class Game:
         self.log.append(f"Ty: {loc.value} ×{num}")
         self.selected = None
         self.worker_count = 1
-        self.turn = 1
+        self.turn = 1  # AI's turn next
+
+        # Let AI place (it will keep going if human has no workers left)
         self._do_ai_turns()
+
+        # If human still has workers but no available placements, force hunting
+        if self.unplaced[0] > 0 and not self.available:
+            from stone_age.game_data import Location as Loc
+            if Loc.HUNTING not in self.placements[0]:
+                self.placements[0][Loc.HUNTING] = self.unplaced[0]
+            else:
+                self.placements[0][Loc.HUNTING] += self.unplaced[0]
+            self.unplaced[0] = 0
+            self.log.append(f"Ty: hunting ×{self.unplaced[0]} (auto)")
+            self._do_ai_turns()  # let AI finish too
 
     def _resolve(self):
         e = self.engine
@@ -446,6 +476,10 @@ class Game:
     # ─── Drawing ──────────────────────────────────────────────────────
 
     def draw(self):
+        # Safety: if placement phase but nobody has workers, switch to resolve
+        if self.phase == "placement" and self.unplaced[0] <= 0 and self.unplaced[1] <= 0:
+            self.phase = "resolve"
+
         self.screen.fill(C_BG)
         self._draw_panels()
         self._draw_board()
