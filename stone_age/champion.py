@@ -341,17 +341,15 @@ class Champion(Strategy):
             if resource == Resource.FOOD:
                 food_needed = people - food_track
                 food = me["food"]
-                # Only hunt if we'll actually starve
-                if food + food_track < people:
-                    # Truly need food
-                    shortfall = people - food - food_track
+                # Hunt ONLY as absolute last resort
+                # Better to sacrifice a resource (1 VP) than waste a worker on hunting
+                if food + food_track + total_res < people:
+                    # Even sacrificing ALL resources won't help — must hunt
+                    shortfall = people - food - food_track - total_res
                     num = max(mn, min(mx, max(2, shortfall)))
-                    return 7.0 + shortfall, max(mn, num)
-                elif food < food_needed and food_track < people:
-                    # Some risk, minor hunt
-                    return 4.0, max(mn, min(mx, 2))
-                # Food track + tokens cover us — don't waste workers
-                return 0.5, mn
+                    return 5.0 + shortfall, max(mn, num)
+                # Otherwise, DON'T hunt — sacrifice resources at feeding time
+                return 0.0, mn
 
             value = RESOURCE_VALUES[resource]
             current = res.get(resource, 0)
