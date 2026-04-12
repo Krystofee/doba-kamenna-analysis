@@ -418,8 +418,8 @@ class Champion(Strategy):
             # Wood/brick are CRITICAL for card payments — always need some
             cheap_res = res.get(Resource.WOOD, 0) + res.get(Resource.BRICK, 0)
             card_fuel_bonus = 0.0
-            if cheap_res < 4 and value <= 4:  # wood or brick and we're low
-                card_fuel_bonus = (4 - cheap_res) * 0.8
+            if cheap_res < 5 and value <= 4:
+                card_fuel_bonus = (5 - cheap_res) * 0.6
 
             res_base = 9.0 - num_players * 0.3
             score = res_base + expected * 1.2 + diversity + value_bonus + building_need + card_fuel_bonus
