@@ -327,6 +327,10 @@ class Champion(Strategy):
             # ── Case 1: We can afford → evaluate normally + denial bonus ──
             if can_likely:
                 base = 20.0 - cost * 2.5
+                # Early card urgency: first few cards are extra important
+                my_card_count = len(me.get("civ_card_details", []))
+                if my_card_count <= 2:
+                    base += 3.0  # must start collecting ASAP
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
                         base += _green_score_delta(state, pi, card.symbol) * 2.0
