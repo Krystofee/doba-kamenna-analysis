@@ -1,0 +1,600 @@
+#!/usr/bin/env python3
+"""
+Stone Age – Pygame Desktop UI.
+
+Native game-like interface resembling the physical board game.
+Run: python play.py [--opponent Champion] [--seed 42]
+"""
+import argparse
+import math
+import sys
+from typing import Dict, List, Optional, Tuple
+
+import pygame
+import pygame.freetype
+
+from stone_age.game_data import (
+    Location, Resource, BuildingType, CivSymbol, MultiplierType,
+    RESOURCE_VALUES, RESOURCE_PIPS, GATHERING_RESOURCES,
+    CIV_CARD_LOCATIONS, BUILDING_LOCATIONS, LOCATION_RESOURCE,
+)
+from stone_age.engine import StoneAgeEngine, PlayerState
+from stone_age.strategy import (
+    Strategy, GreedyStrategy, RandomStrategy,
+    _player_resources, _pay_cheapest, _pay_most_expensive,
+    _make_flex_payment, _can_pay_flex,
+)
+from stone_age.strategies import (
+    CardCollector, MultiplierSpecialist, FoodEngine, Opportunist,
+)
+from stone_age.strategies_v2 import ScoreMaximizer, Hybrid, Tempo
+from stone_age.champion import Champion
+
+# ─── Constants ────────────────────────────────────────────────────────────────
+
+W, H = 1280, 800
+FPS = 30
+
+# Colors (earthy Stone Age palette)
+C_BG        = (42, 36, 28)
+C_BOARD     = (62, 55, 42)
+C_PANEL     = (52, 46, 35)
+C_PANEL_L   = (72, 64, 48)
+C_TEXT      = (230, 220, 200)
+C_TEXT2     = (170, 160, 140)
+C_TEXT3     = (120, 112, 95)
+C_ACCENT    = (240, 192, 64)
+C_ACCENT2   = (200, 160, 40)
+C_GREEN     = (80, 180, 90)
+C_RED       = (200, 80, 70)
+C_BLUE      = (80, 140, 210)
+C_ORANGE    = (220, 140, 50)
+C_PURPLE    = (150, 100, 200)
+C_YELLOW    = (240, 210, 80)
+C_HUMAN     = (100, 160, 220)
+C_AI        = (220, 100, 80)
+C_HOVER     = (255, 255, 255, 40)
+C_WOOD      = (140, 100, 50)
+C_BRICK     = (180, 90, 60)
+C_STONE     = (140, 140, 150)
+C_GOLD      = (220, 190, 60)
+C_FOOD      = (100, 160, 80)
+
+RES_COLORS = {
+    Resource.WOOD: C_WOOD, Resource.BRICK: C_BRICK,
+    Resource.STONE: C_STONE, Resource.GOLD: C_GOLD,
+}
+
+STRATEGIES = {
+    "Champion": Champion, "Greedy": GreedyStrategy,
+    "ScoreMaximizer": ScoreMaximizer, "FoodEngine": FoodEngine,
+    "Opportunist": Opportunist, "CardCollector": CardCollector,
+    "Hybrid": Hybrid, "Random": RandomStrategy,
+}
+
+# ─── Human Strategy ───────────────────────────────────────────────────────────
+
+class HumanStrategy(Strategy):
+    def choose_placement(self, state, pi, available):
+        return available[0][0], available[0][1]
+
+    def choose_tools(self, state, pi, dice_total, resource, available_tools):
+        divisor = RESOURCE_VALUES[resource]
+        used, running = [], dice_total
+        for idx, value in sorted(available_tools, key=lambda t: t[1]):
+            if (running + value) // divisor > running // divisor:
+                used.append(idx); running += value
+        return used
+
+    def choose_building_payment(self, state, pi, tile):
+        res = _player_resources(state, pi)
+        if tile.building_type == BuildingType.FIXED:
+            return tile.cost if all(res.get(r,0) >= n for r,n in tile.cost.items()) else None
+        elif tile.building_type == BuildingType.FLEXIBLE:
+            return _make_flex_payment(res, tile.count, tile.min_types, maximize_vp=True)
+        elif tile.building_type == BuildingType.ANY:
+            t = sum(res.values())
+            return _pay_most_expensive(res, min(7, t)) if t > 0 else None
+        return None
+
+    def choose_card_payment(self, state, pi, cost):
+        return _pay_cheapest(_player_resources(state, pi), cost)
+
+    def choose_resources(self, state, pi, count):
+        res = _player_resources(state, pi)
+        result = {}
+        for _ in range(count):
+            best = min(GATHERING_RESOURCES, key=lambda r: res.get(r,0)+result.get(r,0))
+            result[best] = result.get(best, 0) + 1
+        return result
+
+    def choose_feed_resources(self, state, pi, food_needed):
+        return _pay_cheapest(_player_resources(state, pi), food_needed) or {}
+
+
+# ─── Board Location Layout ───────────────────────────────────────────────────
+
+class LocSlot:
+    def __init__(self, loc: Location, x, y, w, h, label: str, color, icon: str = ""):
+        self.loc = loc
+        self.rect = pygame.Rect(x, y, w, h)
+        self.label = label
+        self.color = color
+        self.icon = icon
+        self.hover = False
+        self.workers = {0: 0, 1: 0}  # player -> count
+
+    def draw(self, surf, font_sm, font_xs, available_locs, selected):
+        is_avail = self.loc in [a[0] for a in available_locs]
+        is_sel = selected and selected[0] == self.loc
+        r = self.rect
+
+        # Background
+        bg = self.color
+        if is_sel:
+            bg = tuple(min(255, c + 60) for c in bg)
+        elif self.hover and is_avail:
+            bg = tuple(min(255, c + 30) for c in bg)
+        pygame.draw.rect(surf, bg, r, border_radius=6)
+
+        # Border
+        bc = C_ACCENT if is_sel else (C_TEXT2 if is_avail else C_TEXT3)
+        bw = 2 if (is_avail or is_sel) else 1
+        pygame.draw.rect(surf, bc, r, bw, border_radius=6)
+
+        # Label
+        font_sm.render_to(surf, (r.x + 8, r.y + 6), self.label, C_TEXT)
+
+        # Workers placed
+        wx = r.x + 8
+        wy = r.bottom - 20
+        for pi in range(2):
+            cnt = self.workers[pi]
+            for i in range(cnt):
+                c = C_HUMAN if pi == 0 else C_AI
+                pygame.draw.circle(surf, c, (wx + 7, wy), 7)
+                pygame.draw.circle(surf, C_TEXT, (wx + 7, wy), 7, 1)
+                wx += 18
+
+        # Unavailable overlay
+        if not is_avail and not any(self.workers.values()):
+            overlay = pygame.Surface((r.w, r.h), pygame.SRCALPHA)
+            overlay.fill((0, 0, 0, 100))
+            surf.blit(overlay, r.topleft)
+
+    def contains(self, pos):
+        return self.rect.collidepoint(pos)
+
+
+def build_board_layout():
+    """Create all board location slots with positions."""
+    slots = []
+    bx, by = 340, 30  # board origin
+    sw, sh = 185, 52   # slot size
+    gap = 6
+
+    # Resource areas
+    res_data = [
+        (Location.HUNTING,  "Lov (÷2)",     (80, 110, 60)),
+        (Location.FOREST,   "Les — dřevo (÷3)", C_WOOD),
+        (Location.CLAY_PIT, "Hliniště — cihla (÷4)", C_BRICK),
+        (Location.QUARRY,   "Lom — kámen (÷5)", C_STONE),
+        (Location.RIVER,    "Řeka — zlato (÷6)", (160, 140, 40)),
+    ]
+    for i, (loc, label, color) in enumerate(res_data):
+        slots.append(LocSlot(loc, bx, by + i * (sh + gap), sw * 2 + gap, sh, label, color))
+
+    # Infrastructure (right column)
+    ix = bx + sw * 2 + gap + 20
+    infra_data = [
+        (Location.FIELD,      "🌾 Pole (+1 food track)", (90, 130, 60)),
+        (Location.TOOL_MAKER, "🔨 Nástroje (+1 tool)",   (120, 110, 80)),
+        (Location.HUT,        "🏠 Chýše (+1 osoba)",     (150, 110, 80)),
+    ]
+    for i, (loc, label, color) in enumerate(infra_data):
+        slots.append(LocSlot(loc, ix, by + i * (sh + gap), sw, sh, label, color))
+
+    # Civ cards
+    cy = by + 5 * (sh + gap) + 15
+    for i in range(4):
+        loc = CIV_CARD_LOCATIONS[i]
+        slots.append(LocSlot(loc, bx + i * (93 + gap), cy, 93, sh + 30,
+                             f"Karta {i+1} (cena {i+1})", (60, 70, 90)))
+
+    # Buildings
+    by2 = cy + sh + 30 + gap + 10
+    for i in range(2):
+        loc = BUILDING_LOCATIONS[i]
+        slots.append(LocSlot(loc, bx + i * (sw + gap), by2, sw, sh + 15,
+                             f"Budova {i+1}", (100, 80, 60)))
+
+    return slots
+
+
+# ─── Main Game Class ──────────────────────────────────────────────────────────
+
+class Game:
+    def __init__(self, opponent_name: str, seed: int):
+        pygame.init()
+        self.screen = pygame.display.set_mode((W, H))
+        pygame.display.set_caption("🪨 Doba Kamenná")
+        self.clock = pygame.time.Clock()
+
+        self.font_lg = pygame.freetype.SysFont("Helvetica", 22, bold=True)
+        self.font_md = pygame.freetype.SysFont("Helvetica", 16, bold=True)
+        self.font_sm = pygame.freetype.SysFont("Helvetica", 13)
+        self.font_xs = pygame.freetype.SysFont("Helvetica", 11)
+
+        self.opponent_name = opponent_name
+        opp_cls = STRATEGIES[opponent_name]
+        self.engine = StoneAgeEngine(
+            2, [HumanStrategy("Hráč", seed=seed), opp_cls(opponent_name, seed=seed+1000)],
+            seed=seed, verbose=False,
+        )
+        self.engine._setup()
+        self.engine.round_number = 1
+        self.engine._refill_civ_display()
+
+        self.slots = build_board_layout()
+        self.placements = {0: {}, 1: {}}
+        self.unplaced = {0: self.engine.players[0].people, 1: self.engine.players[1].people}
+        self.turn = self.engine.start_player  # whose turn to place
+        self.selected: Optional[Tuple[Location, int, int]] = None
+        self.worker_count = 1
+
+        self.phase = "placement"  # placement | resolve | game_over
+        self.log: List[str] = []
+        self.result = None
+        self.available = self._get_available()
+
+        self.btn_resolve = pygame.Rect(W - 230, H - 55, 210, 40)
+        self.btn_minus = pygame.Rect(20, H - 55, 35, 35)
+        self.btn_plus = pygame.Rect(100, H - 55, 35, 35)
+        self.btn_place = pygame.Rect(145, H - 55, 120, 35)
+
+        self._do_ai_turns()
+
+    def _get_available(self):
+        self.engine.placements = self.placements
+        if self.unplaced[0] > 0:
+            return self.engine._get_available_placements(0, self.unplaced[0])
+        return []
+
+    def _do_ai_turns(self):
+        """Let AI place workers until it's human's turn or placement done."""
+        while self.unplaced[1] > 0 and self.turn == 1:
+            self.engine.placements = self.placements
+            avail = self.engine._get_available_placements(1, self.unplaced[1])
+            if not avail:
+                break
+            sv = self.engine._create_state_view()
+            strat = self.engine.strategies[1]
+            loc, num = strat.choose_placement(sv, 1, avail)
+            valid = [(l, mn, mx) for l, mn, mx in avail if l == loc]
+            if valid:
+                _, mn, mx = valid[0]
+                num = max(mn, min(mx, num))
+            else:
+                loc, num = avail[0][0], avail[0][1]
+            self.placements[1][loc] = num
+            self.unplaced[1] -= num
+            strat.get_thoughts()
+            for s in self.slots:
+                if s.loc == loc:
+                    s.workers[1] = num
+            self.log.append(f"AI: {loc.value} ×{num}")
+            self.turn = 0
+
+        if self.unplaced[0] <= 0 and self.unplaced[1] <= 0:
+            self.phase = "resolve"
+        self.available = self._get_available()
+
+    def _human_place(self, loc, num):
+        self.placements[0][loc] = num
+        self.unplaced[0] -= num
+        for s in self.slots:
+            if s.loc == loc:
+                s.workers[0] = num
+        self.log.append(f"Ty: {loc.value} ×{num}")
+        self.selected = None
+        self.worker_count = 1
+        self.turn = 1
+        self._do_ai_turns()
+
+    def _resolve(self):
+        e = self.engine
+        e.placements = self.placements
+        e._resolution_phase()
+        e._feeding_phase()
+        e._capture_round_snapshot()
+        e._cleanup_phase()
+        e._check_game_end()
+
+        if e.game_over:
+            self.phase = "game_over"
+            bds = []
+            for pi in range(2):
+                bds.append(e._final_score_player(pi))
+            self.result = {
+                "scores": [p.score for p in e.players],
+                "breakdowns": bds,
+                "winner": 0 if e.players[0].score >= e.players[1].score else 1,
+            }
+        else:
+            e.round_number += 1
+            e._refill_civ_display()
+            self.placements = {0: {}, 1: {}}
+            self.unplaced = {0: e.players[0].people, 1: e.players[1].people}
+            self.turn = e.start_player
+            for s in self.slots:
+                s.workers = {0: 0, 1: 0}
+            self.phase = "placement"
+            self.log = []
+            self.available = self._get_available()
+            self._do_ai_turns()
+
+    # ─── Drawing ──────────────────────────────────────────────────────
+
+    def draw(self):
+        self.screen.fill(C_BG)
+        self._draw_panels()
+        self._draw_board()
+        self._draw_cards_and_buildings()
+        self._draw_bottom_bar()
+        if self.phase == "game_over":
+            self._draw_game_over()
+        pygame.display.flip()
+
+    def _draw_panels(self):
+        # Left panel (human)
+        self._draw_player_panel(20, 30, 300, 350, 0, "Ty", C_HUMAN)
+        # Right panel (AI)
+        self._draw_player_panel(W - 320, 30, 300, 350, 1, self.opponent_name, C_AI)
+
+    def _draw_player_panel(self, x, y, w, h, pi, name, color):
+        p = self.engine.players[pi]
+        r = pygame.Rect(x, y, w, h)
+        pygame.draw.rect(self.screen, C_PANEL, r, border_radius=10)
+        pygame.draw.rect(self.screen, color, r, 2, border_radius=10)
+
+        # Header
+        self.font_md.render_to(self.screen, (x + 12, y + 10), name, color)
+        self.font_lg.render_to(self.screen, (x + 12, y + 32), f"{p.score} VP", C_ACCENT)
+
+        # Stats
+        ly = y + 65
+        stats = [
+            (f"Lidé: {p.people}", C_TEXT),
+            (f"Jídlo: {p.food}  (food track: {p.food_track})", C_FOOD),
+            (f"Nástroje: [{p.tools[0]}, {p.tools[1]}, {p.tools[2]}]", C_TEXT2),
+            (f"Budovy: {p.buildings_built}   Karty: {len(p.civ_cards)}", C_TEXT2),
+        ]
+        for text, col in stats:
+            self.font_sm.render_to(self.screen, (x + 12, ly), text, col)
+            ly += 22
+
+        # Resources
+        ly += 8
+        self.font_sm.render_to(self.screen, (x + 12, ly), "Suroviny:", C_TEXT2)
+        ly += 22
+        res_data = [
+            ("Dřevo", p.resources.get(Resource.WOOD, 0), C_WOOD),
+            ("Cihla", p.resources.get(Resource.BRICK, 0), C_BRICK),
+            ("Kámen", p.resources.get(Resource.STONE, 0), C_STONE),
+            ("Zlato", p.resources.get(Resource.GOLD, 0), C_GOLD),
+        ]
+        for rname, cnt, col in res_data:
+            pygame.draw.rect(self.screen, col, (x + 15, ly, 18, 18), border_radius=3)
+            self.font_sm.render_to(self.screen, (x + 40, ly + 2), f"{rname}: {cnt}", C_TEXT)
+            ly += 24
+
+        # Civ cards summary
+        ly += 8
+        symbols = set()
+        mults: Dict = {}
+        for c in p.civ_cards:
+            if c.symbol:
+                symbols.add(c.symbol.value)
+            if c.multiplier:
+                mults[c.multiplier.value] = mults.get(c.multiplier.value, 0) + 1
+
+        if symbols:
+            sym_str = ", ".join(sorted(symbols))
+            self.font_xs.render_to(self.screen, (x + 12, ly),
+                                   f"Symboly ({len(symbols)}): {sym_str}", C_GREEN)
+            ly += 18
+        if mults:
+            mult_str = ", ".join(f"{k}×{v}" for k, v in mults.items())
+            self.font_xs.render_to(self.screen, (x + 12, ly),
+                                   f"Multi: {mult_str}", C_ORANGE)
+
+    def _draw_board(self):
+        # Round info
+        self.font_md.render_to(self.screen, (500, 8),
+                               f"Kolo {self.engine.round_number}  |  "
+                               f"Zbývá: {self.unplaced[0]} panáčků",
+                               C_ACCENT)
+
+        for s in self.slots:
+            avail_locs = self.available
+            s.draw(self.screen, self.font_sm, self.font_xs, avail_locs, self.selected)
+
+    def _draw_cards_and_buildings(self):
+        # Draw card details on slots
+        for i in range(min(4, len(self.engine.civ_display))):
+            card = self.engine.civ_display[i]
+            slot = None
+            for s in self.slots:
+                if s.loc == CIV_CARD_LOCATIONS[i]:
+                    slot = s
+                    break
+            if slot and card:
+                r = slot.rect
+                name = card.name[:12]
+                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 22), name, C_TEXT2)
+                if card.symbol:
+                    self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38),
+                                           f"♦ {card.symbol.value}", C_GREEN)
+                elif card.multiplier:
+                    self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38),
+                                           f"★ {card.multiplier.value}", C_ORANGE)
+
+        # Building info
+        for i in range(min(2, len(self.engine.building_stacks))):
+            stack = self.engine.building_stacks[i]
+            slot = None
+            for s in self.slots:
+                if s.loc == BUILDING_LOCATIONS[i]:
+                    slot = s
+                    break
+            if slot and stack:
+                tile = stack[-1]
+                r = slot.rect
+                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 22),
+                                       f"[{len(stack)} zbývá]", C_TEXT3)
+                desc = str(tile)[:25]
+                self.font_xs.render_to(self.screen, (r.x + 5, r.y + 38), desc, C_TEXT2)
+
+    def _draw_bottom_bar(self):
+        bar = pygame.Rect(0, H - 70, W, 70)
+        pygame.draw.rect(self.screen, C_PANEL, bar)
+
+        if self.phase == "placement" and self.selected:
+            loc, mn, mx = self.selected
+            # Worker count selector
+            self.font_sm.render_to(self.screen, (20, H - 65), f"Vybráno: {loc.value}", C_ACCENT)
+            self.font_sm.render_to(self.screen, (60, H - 44), f"{self.worker_count}", C_TEXT)
+
+            # Minus button
+            pygame.draw.rect(self.screen, C_PANEL_L, self.btn_minus, border_radius=5)
+            self.font_md.render_to(self.screen, (self.btn_minus.x + 10, self.btn_minus.y + 8), "−", C_TEXT)
+
+            # Plus button
+            pygame.draw.rect(self.screen, C_PANEL_L, self.btn_plus, border_radius=5)
+            self.font_md.render_to(self.screen, (self.btn_plus.x + 10, self.btn_plus.y + 8), "+", C_TEXT)
+
+            # Place button
+            pygame.draw.rect(self.screen, C_GREEN, self.btn_place, border_radius=5)
+            self.font_sm.render_to(self.screen, (self.btn_place.x + 15, self.btn_place.y + 10),
+                                   f"Umístit ×{self.worker_count}", (0, 0, 0))
+
+        elif self.phase == "placement":
+            self.font_sm.render_to(self.screen, (20, H - 48),
+                                   "Klikni na lokaci pro umístění panáčků", C_TEXT2)
+
+        if self.phase == "resolve":
+            pygame.draw.rect(self.screen, C_ACCENT, self.btn_resolve, border_radius=8)
+            self.font_md.render_to(self.screen, (self.btn_resolve.x + 20, self.btn_resolve.y + 10),
+                                   "⚡ Vyhodnotit kolo", (0, 0, 0))
+
+        # Log (right side)
+        lx = W // 2 + 50
+        ly = H - 60
+        for line in self.log[-3:]:
+            self.font_xs.render_to(self.screen, (lx, ly), line, C_TEXT3)
+            ly += 16
+
+    def _draw_game_over(self):
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        self.screen.blit(overlay, (0, 0))
+
+        r = self.result
+        won = r["winner"] == 0
+        title = "🏆 VÝHRA!" if won else "💀 PROHRA"
+        color = C_GREEN if won else C_RED
+
+        self.font_lg.render_to(self.screen, (W // 2 - 80, H // 2 - 120), title, color)
+        self.font_md.render_to(self.screen, (W // 2 - 120, H // 2 - 70),
+                               f"Ty: {r['scores'][0]} VP    AI: {r['scores'][1]} VP", C_TEXT)
+
+        ly = H // 2 - 30
+        for pi, label in [(0, "Ty"), (1, self.opponent_name)]:
+            bd = r["breakdowns"][pi]
+            self.font_sm.render_to(self.screen, (W // 2 - 160, ly),
+                                   f"{label}: hra={bd['during_game']}  🟢={bd['green_cards']}  "
+                                   f"🟡={bd['sand_cards']}  zbylé={bd['leftover_resources']}",
+                                   C_TEXT2)
+            ly += 25
+
+        self.font_sm.render_to(self.screen, (W // 2 - 80, ly + 20),
+                               "Klikni pro novou hru", C_ACCENT)
+
+    # ─── Event handling ───────────────────────────────────────────────
+
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self._handle_click(event.pos)
+            if event.type == pygame.MOUSEMOTION:
+                for s in self.slots:
+                    s.hover = s.contains(event.pos)
+        return True
+
+    def _handle_click(self, pos):
+        if self.phase == "game_over":
+            # Restart
+            self.__init__(self.opponent_name, random.randint(0, 99999))
+            return
+
+        if self.phase == "resolve":
+            if self.btn_resolve.collidepoint(pos):
+                self._resolve()
+            return
+
+        if self.phase != "placement" or self.unplaced[0] <= 0:
+            return
+
+        # Check worker count buttons
+        if self.selected:
+            loc, mn, mx = self.selected
+            if self.btn_minus.collidepoint(pos):
+                self.worker_count = max(mn, self.worker_count - 1)
+                return
+            if self.btn_plus.collidepoint(pos):
+                self.worker_count = min(mx, self.worker_count + 1)
+                return
+            if self.btn_place.collidepoint(pos):
+                self._human_place(loc, self.worker_count)
+                return
+
+        # Check slot clicks
+        avail_locs = {a[0]: a for a in self.available}
+        for s in self.slots:
+            if s.contains(pos) and s.loc in avail_locs:
+                loc, mn, mx = avail_locs[s.loc]
+                if mn == mx:
+                    # Fixed worker count — place immediately
+                    self._human_place(loc, mn)
+                else:
+                    # Variable — select and show counter
+                    self.selected = (loc, mn, mx)
+                    self.worker_count = min(3, mx)
+                return
+
+    # ─── Main loop ────────────────────────────────────────────────────
+
+    def run(self):
+        import random
+        running = True
+        while running:
+            running = self.handle_events()
+            self.draw()
+            self.clock.tick(FPS)
+        pygame.quit()
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--opponent", default="Champion", choices=list(STRATEGIES.keys()))
+    p.add_argument("--seed", type=int, default=42)
+    args = p.parse_args()
+
+    game = Game(args.opponent, args.seed)
+    game.run()
+
+
+if __name__ == "__main__":
+    main()
