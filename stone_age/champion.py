@@ -155,10 +155,24 @@ def _projected_final_vp(state, pi, extra_res=None, extra_ft=0, extra_tools=0,
         elif mt == MultiplierType.SHAMAN:
             sand_vp += cnt * people
     
-    # Future potential
+    # Future potential: expected VP from remaining rounds
     rounds_left = max(1, 16 - state["round"])
     food_deficit = max(0, people - ft)
-    future = rounds_left * (people * 1.5 - food_deficit * 1.0)
+    
+    # Workers produce VP through cards, buildings, and resources
+    # But food deficit costs productivity  
+    productive_workers = max(0, people - food_deficit * 0.5)
+    
+    # Expected card VP per round: ~1-2 cards with avg 3 VP each
+    card_potential = min(productive_workers * 0.5, 2.5) * 3.0
+    
+    # Expected building VP per round: ~0.3 buildings with avg 15 VP
+    build_potential = min(productive_workers * 0.1, 1.0) * 15.0
+    
+    # Infrastructure compounding
+    infra_value = ft * 0.5 + tools * 0.3  # per round benefit
+    
+    future = rounds_left * (card_potential + build_potential + infra_value - food_deficit * 2.0)
     
     return score + green_vp + sand_vp + total_res + future
 
