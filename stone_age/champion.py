@@ -335,15 +335,16 @@ class Champion(Strategy):
 
         scored.sort(key=lambda x: -x[0])
 
-        # Use value function to enhance close decisions
-        if len(scored) >= 2 and scored[0][0] - scored[1][0] < 6.0:
-            # Close decision — use projected final VP to break tie
+        # Use value function to enhance decisions
+        if len(scored) >= 2:
+            # Use projected final VP to evaluate all competitive options
             base_v = _projected_final_vp(state, pi)
             best = scored[0]
             best_delta = -999.0
-            for s, loc, num in scored[:4]:  # top 4 candidates
-                if s < scored[0][0] - 3.0:
-                    break  # too weak, skip
+            cutoff = max(scored[0][0] - 8.0, scored[-1][0])  # consider options within 8pts
+            for s, loc, num in scored[:6]:  # top 6 candidates
+                if s < cutoff:
+                    break
                 # Project delta VP from this placement
                 extra_res = {}
                 extra_ft = 0
