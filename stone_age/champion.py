@@ -519,7 +519,10 @@ class Champion(Strategy):
                 # Slot 3 (cost 3): moderate penalty
                 # Slot 4 (cost 4): strong penalty
                 if not late_game and cost >= 2:
-                    base -= (cost - 1) * 0.8  # 0.8 for slot 2, 1.6 for slot 3, 2.4 for slot 4
+                    base -= (cost - 1) * 0.8
+                # Multiplayer: slot 1 is premium (cheapest, most efficient)
+                if num_players >= 3 and cost == 1:
+                    base += 1.0
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
                         base += _green_score_delta(state, pi, card.symbol) * 2.2
