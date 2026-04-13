@@ -570,14 +570,21 @@ class Champion(Strategy):
             if resource == Resource.FOOD:
                 food_needed = people - food_track
                 food = me["food"]
-                # Hunt ONLY as absolute last resort
-                # Better to sacrifice a resource (1 VP) than waste a worker on hunting
+                # Hunt when sacrificing would cost expensive resources
                 if food + food_track + total_res < people:
                     # Even sacrificing ALL resources won't help — must hunt
                     shortfall = people - food - food_track - total_res
                     num = max(mn, min(mx, max(2, shortfall)))
                     return 5.0 + shortfall, max(mn, num)
-                # Otherwise, DON'T hunt — sacrifice resources at feeding time
+                # Check: would feeding sacrifice expensive resources?
+                food_deficit = max(0, people - food - food_track)
+                if food_deficit > 0:
+                    # What resources would be sacrificed?
+                    cheap_avail = res.get(Resource.WOOD, 0) + res.get(Resource.BRICK, 0)
+                    if cheap_avail < food_deficit:
+                        # Would sacrifice stone/gold — hunting saves VP
+                        expensive_sacrifice = food_deficit - cheap_avail
+                        return 2.0 + expensive_sacrifice * 1.5, max(mn, min(mx, food_deficit))
                 return 0.0, mn
 
             value = RESOURCE_VALUES[resource]
