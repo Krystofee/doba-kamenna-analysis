@@ -572,13 +572,18 @@ class Champion(Strategy):
 
             value = RESOURCE_VALUES[resource]
             current = res.get(resource, 0)
-            if value >= 5 and tools_total >= 5:
-                num = max(mn, min(mx, 2))
-            else:
-                num = max(mn, min(mx, 3))
-            # Use exact dice probabilities instead of crude average
-            # Assume greedy tool usage: ~half of tools available for this gathering
-            est_tool_bonus = min(tools_total, 4)  # conservative tool estimate
+            est_tool_bonus = min(tools_total, 4)
+            
+            # Optimize worker count: try 2 and 3, pick best VP/worker
+            best_num = max(mn, min(mx, 3))
+            if mx >= 2 and mn <= 2:
+                exp2 = _exact_expected_resources(2, value, est_tool_bonus)
+                exp3 = _exact_expected_resources(min(mx, 3), value, est_tool_bonus)
+                # Marginal value of 3rd worker
+                marginal = (exp3 - exp2) * RESOURCE_VALUES.get(resource, 3)
+                if marginal < 2.0:  # 3rd worker gives < 2 VP worth of resources
+                    best_num = max(mn, min(mx, 2))  # save worker for other action
+            num = best_num
             expected = _exact_expected_resources(num, value, est_tool_bonus)
 
             diversity = max(0, 5 - current) * 0.5

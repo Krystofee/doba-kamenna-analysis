@@ -46,11 +46,33 @@
 - Smart denial: _smart_denial uses profiles for targeted card denial
 - BLOCKING: pure denial placement (can't afford but blocks opponent) when denial>=10 VP
 
+## What worked massively
+- VALUE FUNCTION TIEBREAKER: projected final VP (green+sand+res+future) for close heuristic decisions
+  80% → 95% (the single biggest breakthrough)
+- VF weight 0.4, window 12pt, top 8 candidates is the sweet spot
+- VF must be SIMPLE: score+green_vp+sand_vp+total_res+future(linear)
+- VF for card payment (cheapest vs expensive based on VF)
+- 2P denial in VF: add opponent resource loss to delta_v
+
+## VF lessons (DON'T repeat these failures)
+- Complex VF always hurts (nonlinear green growth, building affordability check, resource efficiency)
+- Building VP in VF delta = double counting (already in heuristic)
+- VF for resource choice hurts (VF favors gold but Champion needs wood for cards)
+- Adaptive VF weight hurts (VF valuable ALL game, not just early)
+- MC simulation too noisy with <100 samples
+
+## Remaining opportunity
+- True performance is 92.7% (double benchmark), not 95% (standard)
+- Weakest matchup: 4P vs ScoreMax+FoodEngine+CardCollector (83%)
+- vs Greedy H2H: 86% (up from 62%). Main remaining bottleneck
+- Champion loses when Greedy out-builds (C=2.4 vs G=4.7 buildings = -35 VP)
+- But universal building boost HURTS card collection
+- Need situational building boost that doesn't steal from cards
+
 ## Untried ideas
-- Score-aware play: when behind, take riskier cards; when ahead, consolidate with buildings
-- In 2P: block opponent's key resource area (exclusive in 2P!)
-- Building denial: block high-VP buildings from opponents (like card blocking)
-- Shaman denial: deny Hut when opponent stacks Shaman cards
-- Adaptive late_game threshold based on opponent score gap
-- Card count awareness: first few cards worth more (0 cards → take anything)
+- Self-play RL training (use ML infrastructure: features.py, actions.py, env.py)
+- Full game simulation with engine cloning (clone StoneAgeEngine, simulate forward)
+- Opponent move prediction (instantiate opponent strategy, call their choose_placement)
+- Contest-aware placement: predict what opponent wants, take it first
 - Worker dump optimization: where to place remaining workers when no good options left
+- VF for tool allocation: optimal cross-gathering tool planning
