@@ -222,12 +222,35 @@ class Champion(Strategy):
         my_syms = _my_symbols(state, pi)
         num_players = state["num_players"]
 
+        # ── Round context: estimate future resources from earlier placements ──
+        my_pl = state.get("placements", {}).get(pi, {})
+        projected_res = dict(res)  # resources AFTER this round's gatherings
+        projected_ft = food_track
+        for placed_loc_str, placed_num in my_pl.items():
+            placed_loc = placed_loc_str if isinstance(placed_loc_str, Location) else None
+            if placed_loc is None:
+                for rl in RESOURCE_LOCATIONS:
+                    if rl.value == placed_loc_str:
+                        placed_loc = rl
+                        break
+            if placed_loc and placed_loc in RESOURCE_LOCATIONS:
+                r = LOCATION_RESOURCE.get(placed_loc)
+                if r and r != Resource.FOOD:
+                    d = RESOURCE_VALUES[r]
+                    exp = _exact_expected_resources(placed_num, d, min(tools_total, 4))
+                    projected_res[r] = projected_res.get(r, 0) + exp
+            elif placed_loc_str == Location.FIELD.value or placed_loc == Location.FIELD:
+                projected_ft = food_track + 1
+        projected_total = sum(projected_res.values())
+        projected_cheap = projected_res.get(Resource.WOOD, 0) + projected_res.get(Resource.BRICK, 0)
+
         best = (-999.0, available[0][0], available[0][1])
 
         for loc, mn, mx in available:
             score, num = self._eval(
                 loc, mn, mx, me, res, total_res, food_track, tools_total,
                 people, round_num, my_syms, num_players, state, pi,
+                projected_res, projected_total, projected_cheap, projected_ft,
             )
             if score > best[0]:
                 best = (score, loc, num)
@@ -236,7 +259,8 @@ class Champion(Strategy):
         return best[1], best[2]
 
     def _eval(self, loc, mn, mx, me, res, total_res, food_track, tools_total,
-              people, round_num, my_syms, num_players, state, pi):
+              people, round_num, my_syms, num_players, state, pi,
+              proj_res=None, proj_total=None, proj_cheap=None, proj_ft=None):
 
         my_mults = _my_multiplier_counts(state, pi)
 
@@ -320,7 +344,9 @@ class Champion(Strategy):
             slot_idx = CIV_CARD_LOCATIONS.index(loc)
             cost = slot_idx + 1
             can_afford = total_res >= cost
-            can_likely = total_res + people * 1.5 >= cost
+            # Use projected resources (after earlier gatherings resolve)
+            proj_t = proj_total if proj_total is not None else total_res
+            can_likely = proj_t >= cost or total_res + people * 1.5 >= cost
 
             card = _card_at_slot(state, slot_idx)
 
@@ -445,7 +471,11 @@ class Champion(Strategy):
                 si = state["building_stacks"][idx]
                 tile = si.get("top")
                 if tile:
-                    vp = _building_vp(tile, res)
+                    # Use projected resources (after earlier gatherings resolve)
+                    eval_res = proj_res if proj_res else res
+                    vp = _building_vp(tile, eval_res)
+                    if vp is None:
+                        vp = _building_vp(tile, res)  # fallback to current
                     if vp is not None:
                         score = 12.0 + vp * 0.4
                         builder_cnt = _my_multiplier_counts(state, pi).get(MultiplierType.BUILDER, 0)
