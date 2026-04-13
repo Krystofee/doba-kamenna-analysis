@@ -374,8 +374,21 @@ class Champion(Strategy):
                     extra_cards=extra_cards if extra_cards else None,
                 ) - base_v
                 
-                # Combine heuristic + value function
-                combined = s + delta_v * 0.4
+                # In 2P: also consider denial effect on opponent
+                denial_v = 0.0
+                if num_players == 2 and loc in RESOURCE_LOCATIONS:
+                    r2 = LOCATION_RESOURCE.get(loc)
+                    if r2 and r2 != Resource.FOOD:
+                        # Opponent loses this resource area for the round
+                        opp_pi = 1 - pi
+                        opp_base = _projected_final_vp(state, opp_pi)
+                        # Opponent gets 0 from this resource (denied)
+                        opp_loss = _exact_expected_resources(3, RESOURCE_VALUES[r2],
+                            min(sum(state["players"][opp_pi]["tools"]), 4))
+                        denial_v = opp_loss * 0.5  # half credit for denial
+                
+                # Combine heuristic + value function + denial
+                combined = s + (delta_v + denial_v) * 0.4
                 if combined > best_delta:
                     best_delta = combined
                     best = (s, loc, num)
