@@ -508,8 +508,8 @@ class Champion(Strategy):
                 if my_card_count <= 2:
                     base += 3.0  # must start collecting ASAP
                 # Late-game expensive card penalty: don't waste resources on bad cards
-                if late_game and cost >= 3:
-                    base -= 2.0  # only take expensive cards if they're great
+                if late_game and cost >= 2:
+                    base -= cost * 0.8  # penalize by cost in late game
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
                         base += _green_score_delta(state, pi, card.symbol) * 2.2
