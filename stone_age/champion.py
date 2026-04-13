@@ -511,10 +511,12 @@ class Champion(Strategy):
                 if late_game and cost >= 2:
                     base -= cost * 0.8  # penalize by cost in late game
                 # Resource efficiency: expensive slots need strong justification
-                if cost >= 4 and not late_game:
-                    base -= 1.5  # slot 4 costs 4 resources — only if great card
-                elif cost >= 3 and not late_game:
-                    base -= 0.5  # slot 3 mild penalty
+                # Slot 1 (cost 1): always take — resources are cheap
+                # Slot 2 (cost 2): slight hesitation
+                # Slot 3 (cost 3): moderate penalty
+                # Slot 4 (cost 4): strong penalty
+                if not late_game and cost >= 2:
+                    base -= (cost - 1) * 0.6  # 0.6 for slot 2, 1.2 for slot 3, 1.8 for slot 4
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
                         base += _green_score_delta(state, pi, card.symbol) * 2.2
