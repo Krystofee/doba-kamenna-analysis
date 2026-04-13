@@ -389,7 +389,7 @@ class Champion(Strategy):
                             min(sum(state["players"][opp_pi]["tools"]), 4))
                         denial_v = opp_loss * 0.5  # half credit for denial
                 
-                combined = s + (delta_v + denial_v) * 0.4
+                combined = s + (delta_v + denial_v) * 0.45
                 if combined > best_delta:
                     best_delta = combined
                     best = (s, loc, num)
