@@ -98,6 +98,71 @@ def _sand_score_delta(state, pi, mult_type):
     return 0
 
 
+# ── State value estimator ────────────────────────────────────────────────
+
+def _projected_final_vp(state, pi, extra_res=None, extra_ft=0, extra_tools=0,
+                       extra_people=0, extra_cards=None, extra_buildings=0):
+    """Estimate total final VP from current state + deltas."""
+    me = state["players"][pi]
+    
+    ft = me["food_track"] + extra_ft
+    tools = sum(me["tools"]) + extra_tools
+    people = me["people"] + extra_people
+    buildings = me["buildings_built"] + extra_buildings
+    score = me["score"]
+    
+    # Resources
+    res = {}
+    for k, v in me["resources"].items():
+        rk = k if isinstance(k, Resource) else Resource(k)
+        res[rk] = v
+    if extra_res:
+        for r, v in extra_res.items():
+            res[r] = res.get(r, 0) + v
+    total_res = sum(res.values())
+    
+    # Green card scoring (actual)
+    symbols = []
+    for cd in me.get("civ_card_details", []):
+        s = cd.get("symbol")
+        if s is not None:
+            symbols.append(s)
+    if extra_cards:
+        symbols.extend(extra_cards)
+    sym_counts = {}
+    for s in symbols:
+        sym_counts[s] = sym_counts.get(s, 0) + 1
+    green_vp = 0
+    if sym_counts:
+        for layer in range(1, max(sym_counts.values()) + 1):
+            sz = sum(1 for c in sym_counts.values() if c >= layer)
+            green_vp += sz * sz
+    
+    # Sand card scoring
+    mult_counts = {}
+    for cd in me.get("civ_card_details", []):
+        m = cd.get("multiplier")
+        if m is not None:
+            mult_counts[m] = mult_counts.get(m, 0) + 1
+    sand_vp = 0
+    for mt, cnt in mult_counts.items():
+        if mt == MultiplierType.FARMER:
+            sand_vp += cnt * ft
+        elif mt == MultiplierType.TOOL_MAKER:
+            sand_vp += cnt * tools
+        elif mt == MultiplierType.BUILDER:
+            sand_vp += cnt * buildings
+        elif mt == MultiplierType.SHAMAN:
+            sand_vp += cnt * people
+    
+    # Future potential
+    rounds_left = max(1, 16 - state["round"])
+    food_deficit = max(0, people - ft)
+    future = rounds_left * (people * 1.5 - food_deficit * 1.0)
+    
+    return score + green_vp + sand_vp + total_res + future
+
+
 # ── Dice probability ──────────────────────────────────────────────────────
 
 def _dice_dist(n: int) -> Dict[int, float]:
@@ -244,16 +309,63 @@ class Champion(Strategy):
         projected_total = sum(projected_res.values())
         projected_cheap = projected_res.get(Resource.WOOD, 0) + projected_res.get(Resource.BRICK, 0)
 
-        best = (-999.0, available[0][0], available[0][1])
-
+        # Score all options with heuristic
+        scored = []
         for loc, mn, mx in available:
             score, num = self._eval(
                 loc, mn, mx, me, res, total_res, food_track, tools_total,
                 people, round_num, my_syms, num_players, state, pi,
                 projected_res, projected_total, projected_cheap, projected_ft,
             )
-            if score > best[0]:
-                best = (score, loc, num)
+            scored.append((score, loc, num))
+
+        scored.sort(key=lambda x: -x[0])
+
+        # Use value function to break ties between close options
+        if len(scored) >= 2 and scored[0][0] - scored[1][0] < 2.0:
+            # Close decision — use projected final VP to break tie
+            base_v = _projected_final_vp(state, pi)
+            best = scored[0]
+            best_delta = -999.0
+            for s, loc, num in scored[:4]:  # top 4 candidates
+                if s < scored[0][0] - 3.0:
+                    break  # too weak, skip
+                # Project delta VP from this placement
+                extra_res = {}
+                extra_ft = 0
+                extra_tools = 0
+                extra_people = 0
+                extra_cards = []
+                if loc in RESOURCE_LOCATIONS and LOCATION_RESOURCE.get(loc) != Resource.FOOD:
+                    r2 = LOCATION_RESOURCE[loc]
+                    d2 = RESOURCE_VALUES[r2]
+                    exp = _exact_expected_resources(num, d2, min(tools_total, 4))
+                    extra_res[r2] = exp
+                elif loc == Location.FIELD:
+                    extra_ft = 1
+                elif loc == Location.TOOL_MAKER:
+                    extra_tools = 1
+                elif loc == Location.HUT:
+                    extra_people = 1
+                elif loc in CIV_CARD_LOCATIONS:
+                    slot_idx = CIV_CARD_LOCATIONS.index(loc)
+                    card = _card_at_slot(state, slot_idx)
+                    if card and hasattr(card, 'symbol') and card.symbol:
+                        extra_cards = [card.symbol]
+                
+                delta_v = _projected_final_vp(
+                    state, pi, extra_res=extra_res, extra_ft=extra_ft,
+                    extra_tools=extra_tools, extra_people=extra_people,
+                    extra_cards=extra_cards if extra_cards else None,
+                ) - base_v
+                
+                # Combine heuristic + value function
+                combined = s + delta_v * 0.1
+                if combined > best_delta:
+                    best_delta = combined
+                    best = (s, loc, num)
+        else:
+            best = scored[0] if scored else (-999, available[0][0], available[0][1])
 
         self.think(f"champion: {best[1].value}×{best[2]} ({best[0]:.1f})")
         return best[1], best[2]
