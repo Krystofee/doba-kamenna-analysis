@@ -729,14 +729,9 @@ class Champion(Strategy):
             total = sum(res.values())
             if total <= 0:
                 return None
-            # Use most expensive, but keep at least 1-2 cheap for card payments
+            # Always maximize VP: use ALL resources (up to 7)
             count = min(7, total)
-            # If we have enough cheap reserves, go all-in expensive
-            cheap = res.get(Resource.WOOD, 0) + res.get(Resource.BRICK, 0)
-            if cheap >= 2 or count >= total:
-                return _pay_most_expensive(res, count)
-            # Otherwise, save 1 cheap resource for card payment
-            return _pay_most_expensive(res, max(1, count - 1))
+            return _pay_most_expensive(res, count)
         return None
 
     def choose_card_payment(self, state, pi, cost):
