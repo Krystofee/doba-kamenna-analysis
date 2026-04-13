@@ -510,13 +510,30 @@ class Champion(Strategy):
     # ── Non-placement decisions ──
 
     def choose_tools(self, state, pi, dice_total, resource, available_tools):
+        """Optimal tool allocation using marginal VP analysis."""
         divisor = RESOURCE_VALUES[resource]
+        pip = RESOURCE_PIPS.get(resource, 2)
+
+        # Sort tools by value (use smallest first for threshold crossing)
+        sorted_tools = sorted(available_tools, key=lambda t: t[1])
         used = []
         running = dice_total
-        for idx, value in sorted(available_tools, key=lambda t: t[1]):
+
+        # Pass 1: use tools that individually cross a threshold
+        for idx, value in sorted_tools:
             if (running + value) // divisor > running // divisor:
                 used.append(idx)
                 running += value
+
+        # Pass 2: for expensive resources (stone/gold), check if combining
+        # unused tools together would cross the next threshold
+        if divisor >= 5:
+            remaining = [(i, v) for i, v in sorted_tools if i not in used]
+            total_remaining = sum(v for _, v in remaining)
+            if total_remaining > 0 and (running + total_remaining) // divisor > running // divisor:
+                for idx, _ in remaining:
+                    used.append(idx)
+
         return used
 
     def choose_building_payment(self, state, pi, tile):
