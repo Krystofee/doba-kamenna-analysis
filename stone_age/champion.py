@@ -321,8 +321,15 @@ class Champion(Strategy):
             if late_game:
                 shaman_cnt = my_mults.get(MultiplierType.SHAMAN, 0)
                 return (3.0 + shaman_cnt * 2.0 if shaman_cnt >= 2 and people < 10 else 1.0), 2
-            if round_num <= 3 and people < 7:
-                base = 20.0 - people
+            # People compound: each extra person = +1 worker for ALL remaining rounds.
+            # But ONLY valuable when food_track can absorb the extra mouth.
+            rounds_left = max(1, 16 - round_num)
+            food_surplus = food_track - people  # negative = deficit
+            if people < 6 and food_track >= 3 and round_num <= 4:
+                # Safe to add person: food track covers it
+                base = 15.0 + rounds_left * 0.6  # ~22 in R3
+            elif people < 7 and food_track >= people - 1 and round_num <= 6:
+                base = 14.0 + rounds_left * 0.4  # ~18 in R4
             elif people < 8:
                 base = 12.0 - people
             else:
