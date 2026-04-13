@@ -166,7 +166,7 @@ def _projected_final_vp(state, pi, extra_res=None, extra_ft=0, extra_tools=0,
     # Expected card VP per round: adjusted for player count (more competition in MP)
     np = state.get("num_players", 2)
     cards_avail = max(0.5, 3.0 - (np - 2) * 0.5)  # 2P:3.0, 3P:2.5, 4P:2.0
-    card_potential = min(productive_workers * 0.5, cards_avail) * 3.0
+    card_potential = min(productive_workers * 0.5, cards_avail) * 4.0
     
     # Building potential: slightly more important in MP (shorter games)
     build_potential = min(productive_workers * (0.1 + (np - 2) * 0.02), 1.0) * 15.0
