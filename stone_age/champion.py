@@ -321,8 +321,8 @@ class Champion(Strategy):
 
         scored.sort(key=lambda x: -x[0])
 
-        # Use value function to break ties between close options
-        if len(scored) >= 2 and scored[0][0] - scored[1][0] < 2.0:
+        # Use value function to enhance close decisions
+        if len(scored) >= 2 and scored[0][0] - scored[1][0] < 4.0:
             # Close decision — use projected final VP to break tie
             base_v = _projected_final_vp(state, pi)
             best = scored[0]
@@ -360,7 +360,7 @@ class Champion(Strategy):
                 ) - base_v
                 
                 # Combine heuristic + value function
-                combined = s + delta_v * 0.1
+                combined = s + delta_v * 0.2
                 if combined > best_delta:
                     best_delta = combined
                     best = (s, loc, num)
