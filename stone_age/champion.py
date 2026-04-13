@@ -341,8 +341,8 @@ class Champion(Strategy):
             base_v = _projected_final_vp(state, pi)
             best = scored[0]
             best_delta = -999.0
-            cutoff = max(scored[0][0] - 8.0, scored[-1][0])  # consider options within 8pts
-            for s, loc, num in scored[:6]:  # top 6 candidates
+            cutoff = max(scored[0][0] - 12.0, scored[-1][0])  # consider options within 12pts
+            for s, loc, num in scored[:8]:  # top 8 candidates
                 if s < cutoff:
                     break
                 # Project delta VP from this placement
@@ -375,7 +375,7 @@ class Champion(Strategy):
                 ) - base_v
                 
                 # Combine heuristic + value function
-                combined = s + delta_v * 0.3
+                combined = s + delta_v * 0.4
                 if combined > best_delta:
                     best_delta = combined
                     best = (s, loc, num)
