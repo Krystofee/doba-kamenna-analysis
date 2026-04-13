@@ -522,7 +522,7 @@ class Champion(Strategy):
                     base -= (cost - 1) * 0.8
                 # Multiplayer: slot 1 is premium (cheapest, most efficient)
                 if num_players >= 3 and cost == 1:
-                    base += 1.0
+                    base += 1.5
                 if card:
                     if hasattr(card, 'symbol') and card.symbol:
                         base += _green_score_delta(state, pi, card.symbol) * 2.2
