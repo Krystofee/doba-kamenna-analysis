@@ -458,15 +458,32 @@ class Champion(Strategy):
             # get more value per worker (factoring in exact dice + tools)
             res_base = 9.0 - num_players * 0.3
 
-            # 2P exclusive area bonus: if this is an area we're strongest in
-            # (high tools + dice probability), prioritize it to deny opponent
+            # 2P exclusive area bonus: deny opponent their most-needed resource
             exclusive_bonus = 0.0
-            if num_players == 2 and expected >= 2.0:
-                # How much would opponent get here? (rough estimate)
-                opp_tools = sum(state["players"][1 - pi]["tools"])
-                opp_expected = _exact_expected_resources(3, value, min(opp_tools, 4))
-                if expected > opp_expected + 0.5:
-                    exclusive_bonus = 1.0  # we're more efficient here
+            if num_players == 2:
+                opp = state["players"][1 - pi]
+                opp_res = {Resource(k) if isinstance(k, str) else k: v for k, v in opp["resources"].items()}
+                opp_total = sum(opp_res.values())
+                opp_tools = sum(opp["tools"])
+
+                # Denial value: how much does opponent need THIS resource?
+                opp_has = opp_res.get(resource, 0)
+                # Opponent needs cheap resources for cards
+                opp_cheap = opp_res.get(Resource.WOOD, 0) + opp_res.get(Resource.BRICK, 0)
+                if resource in (Resource.WOOD, Resource.BRICK) and opp_cheap < 3:
+                    exclusive_bonus += 1.5  # deny card fuel
+                # Opponent needs this specific resource for buildings
+                for si2 in state.get("building_stacks", []):
+                    tile2 = si2.get("top")
+                    if tile2 and tile2.building_type == BuildingType.FIXED and tile2.cost:
+                        if tile2.cost.get(resource, 0) > opp_has:
+                            exclusive_bonus += 0.8  # deny building resource
+                            break
+                # Efficiency advantage
+                if expected >= 2.0:
+                    opp_expected = _exact_expected_resources(3, value, min(opp_tools, 4))
+                    if expected > opp_expected + 0.5:
+                        exclusive_bonus += 0.5
 
             score = res_base + expected * 1.2 + diversity + value_bonus + building_need + card_fuel_bonus + exclusive_bonus
             return score, num
