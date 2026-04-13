@@ -163,14 +163,16 @@ def _projected_final_vp(state, pi, extra_res=None, extra_ft=0, extra_tools=0,
     # But food deficit costs productivity  
     productive_workers = max(0, people - food_deficit * 0.5)
     
-    # Expected card VP per round: ~1-2 cards with avg 3 VP each
-    card_potential = min(productive_workers * 0.5, 2.5) * 3.0
+    # Expected card VP per round: adjusted for player count (more competition in MP)
+    np = state.get("num_players", 2)
+    cards_avail = max(0.5, 3.0 - (np - 2) * 0.5)  # 2P:3.0, 3P:2.5, 4P:2.0
+    card_potential = min(productive_workers * 0.5, cards_avail) * 3.0
     
-    # Expected building VP per round: ~0.3 buildings with avg 15 VP
-    build_potential = min(productive_workers * 0.1, 1.0) * 15.0
+    # Building potential: slightly more important in MP (shorter games)
+    build_potential = min(productive_workers * (0.1 + (np - 2) * 0.02), 1.0) * 15.0
     
     # Infrastructure compounding
-    infra_value = ft * 0.5 + tools * 0.3  # per round benefit
+    infra_value = ft * 0.5 + tools * 0.3
     
     future = rounds_left * (card_potential + build_potential + infra_value - food_deficit * 2.0)
     
