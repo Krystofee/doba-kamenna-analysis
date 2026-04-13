@@ -395,6 +395,7 @@ class Champion(Strategy):
         else:
             best = scored[0] if scored else (-999, available[0][0], available[0][1])
 
+
         self.think(f"champion: {best[1].value}×{best[2]} ({best[0]:.1f})")
         return best[1], best[2]
 
@@ -722,20 +723,25 @@ class Champion(Strategy):
         return None
 
     def choose_card_payment(self, state, pi, cost):
-        """Pay for cards with cheapest resources, preserving gold/stone for buildings."""
+        """Pay for cards using VF-guided resource selection."""
         res = _player_resources(state, pi)
-        # Wood first, then brick, then stone, gold (preserve expensive for buildings)
-        payment = {}
-        remaining = cost
-        for r in [Resource.WOOD, Resource.BRICK, Resource.STONE, Resource.GOLD]:
-            if remaining <= 0:
-                break
-            avail = res.get(r, 0)
-            take = min(avail, remaining)
-            if take > 0:
-                payment[r] = take
-                remaining -= take
-        return payment if remaining == 0 else _pay_cheapest(res, cost)
+        
+        # Try two orders: cheapest and most expensive
+        cheapest = _pay_cheapest(res, cost)
+        expensive = _pay_most_expensive(res, cost)
+        
+        if cheapest == expensive or not expensive or not cheapest:
+            return cheapest or expensive
+        
+        # Use VF to decide which payment preserves more long-term value
+        vf_cheap = _projected_final_vp(state, pi, extra_res={
+            r: -v for r, v in cheapest.items()
+        })
+        vf_exp = _projected_final_vp(state, pi, extra_res={
+            r: -v for r, v in expensive.items()
+        })
+        
+        return cheapest if vf_cheap >= vf_exp else expensive
 
     def choose_resources(self, state, pi, count):
         res = _player_resources(state, pi)
