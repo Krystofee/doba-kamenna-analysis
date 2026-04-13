@@ -389,7 +389,6 @@ class Champion(Strategy):
                             min(sum(state["players"][opp_pi]["tools"]), 4))
                         denial_v = opp_loss * 0.5  # half credit for denial
                 
-                # Combine heuristic + value function + denial
                 combined = s + (delta_v + denial_v) * 0.4
                 if combined > best_delta:
                     best_delta = combined
@@ -503,10 +502,14 @@ class Champion(Strategy):
             # ── Case 1: We can afford → evaluate normally + denial bonus ──
             if can_likely:
                 base = 20.0 - cost * 2.5
-                # Early card urgency: first few cards are extra important
+                # Card urgency: scale with game progress
                 my_card_count = len(me.get("civ_card_details", []))
                 if my_card_count <= 2:
                     base += 3.0  # must start collecting ASAP
+                # Cards-per-round tracking: Champion should maintain ~1.5 cards/round
+                expected_cards = round_num * 1.3
+                if my_card_count < expected_cards - 2:
+                    base += 1.5  # falling behind on card collection
                 # Late-game expensive card penalty: don't waste resources on bad cards
                 if late_game and cost >= 2:
                     base -= cost * 0.8  # penalize by cost in late game
