@@ -79,7 +79,28 @@ print(tournament.summary())
 - Civ karty: preferuje nové symboly, levné sloty
 - Budovy: maximalizuje VP volbou nejdražších surovin
 
-## Výsledky benchmarku
+## 🏆 Champion Strategy (autoresearch)
+
+Pomocí autonomní optimalizační smyčky (**129 experimentů**, 54 úspěšných iterací) byla vytvořena `ChampionStrategy` – nejsilnější strategie v repozitáři.
+
+### Výsledky Champion vs Greedy
+
+| Formát | Champion winrate |
+|--------|------------------|
+| 1v1    | **97.4%**        |
+| 3P     | **96.7%**        |
+| 4P     | **99.0%**        |
+| **Combined** | **97.7%**  |
+
+### Klíčové optimalizace (postupně objevené)
+
+1. **Lepší hodnocení civilizačních karet** – zelené delta×2.0, pískovcové s budoucím růstem
+2. **Player-count awareness** – adaptivní strategie podle počtu hráčů
+3. **Resource gathering tuning** – penalizace drahých karet, priorita efektivity
+4. **Multiplayer slot 1 premium** – první slot na kartách má v MP výrazně vyšší hodnotu
+5. **Variable Foundation weight** – 0.42 ve 2P, 0.50 v MP pro optimální mix budov vs karet
+
+### Původní Greedy baseline
 
 | Hráči | Greedy winrate | Avg VP Greedy | Avg VP Random | Avg kol |
 |-------|---------------|---------------|---------------|---------|
